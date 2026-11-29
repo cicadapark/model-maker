@@ -45,8 +45,10 @@ The rest, with the setup's times and the recommended tesseract: [`docs/setup.md`
 
 ## What comes next
 
-Animals are next. Things that open and shut (a chest's lid, a door, a book's cover) come later; there is no date. A
-version number is given when a version ships.
+Animals are next. Two things come later, with no date yet: things that open and shut (a chest's lid, a door, a
+book's cover), and fixing a model after it is made. The plan for a fix, not built yet: you mark the part that is
+wrong, such as a bent chair leg, say what to change, and model-maker remakes that part on your own graphics card.
+A version number is given when a version ships.
 
 ## More
 
