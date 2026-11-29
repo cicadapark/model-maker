@@ -16,6 +16,14 @@ pub fn home(tools: &Path, target: &Target) -> PathBuf {
     tools.join("python").join(target.interpreter_folder)
 }
 
+/// The interpreter program in its folder.
+pub fn executable(home: &Path, system: System) -> PathBuf {
+    match system {
+        System::Windows => home.join("python.exe"),
+        _ => home.join("bin").join("python3.11"),
+    }
+}
+
 /// Where the interpreter's compiled standard modules are.
 pub fn compiled_modules(home: &Path, system: System) -> PathBuf {
     match system {

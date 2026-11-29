@@ -295,13 +295,20 @@ fn installed_python(
         println!("Python {wanted}: .venv already there");
     } else {
         let _ = std::fs::remove_dir_all(&place.venv);
-        ran(
-            uv_command(place, uv).args(["python", "install", "--quiet", wanted]),
-            "uv python install",
-        )?;
+        let interpreter = match &target.python {
+            Some(archive) => OsString::from(unpacked_python(place, target, system, archive)?),
+            None => {
+                ran(
+                    uv_command(place, uv).args(["python", "install", "--quiet", wanted]),
+                    "uv python install",
+                )?;
+                OsString::from(wanted)
+            }
+        };
         ran(
             uv_command(place, uv)
-                .args(["venv", "--quiet", "--python", wanted])
+                .args(["venv", "--quiet", "--python"])
+                .arg(&interpreter)
                 .arg(&place.venv),
             "uv venv",
         )?;
@@ -317,7 +324,7 @@ fn installed_python(
     let unequal = interpreter::unequal_files(&home, target);
     if !unequal.is_empty() {
         return Err(stopped(format!(
-            "the interpreter uv installed is not the publisher's build {} ({} differ); refusing it. Delete \
+            "the installed interpreter is not the publisher's build {} ({} differ); refusing it. Delete \
              .tools/python and run setup again",
             platform::PYTHON_BUILD,
             unequal.join(", ")
@@ -332,6 +339,24 @@ fn installed_python(
         );
     }
     Ok(())
+}
+
+/// The publisher's interpreter archive (`target.python`), fetched by its pinned sum and unpacked into the folder
+/// uv would use, untouched; answers its interpreter. The sums check after it is the same as for uv's install.
+fn unpacked_python(
+    place: &Place,
+    target: &Target,
+    system: System,
+    archive: &platform::Download,
+) -> Result<PathBuf, Stopped> {
+    let home = interpreter::home(&place.tools, target);
+    let file = place.tools.join("python.tar.gz");
+    download::fetched(archive, &file).map_err(stopped)?;
+    let _ = std::fs::remove_dir_all(&home);
+    let unpacked = download::unpacked(&file, archive.archive, &home, 1);
+    let _ = std::fs::remove_file(&file);
+    unpacked.map_err(stopped)?;
+    Ok(interpreter::executable(&home, system))
 }
 
 /// `uv pip sync`'s words: exactly the lock, every wheel by one of its sums; with `wheels` (a folder or an address,

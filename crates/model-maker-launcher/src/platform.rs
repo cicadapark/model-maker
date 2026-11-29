@@ -163,7 +163,11 @@ pub struct Target {
     pub llama_licence: Option<Download>,
     /// uv's folder name for the interpreter under `.tools/python`.
     pub interpreter_folder: &'static str,
-    /// Files of the interpreter, checked after uv installs it.
+    /// The publisher's interpreter archive, fetched by its pinned sum and unpacked by this program itself, where
+    /// `uv python install` would change the files: on macOS uv rewrites the library's install name, so
+    /// lib/libpython3.11.dylib never kept the publisher's sum. None: uv installs it (its files stay the publisher's).
+    pub python: Option<Download>,
+    /// Files of the interpreter, checked after it is installed (by uv, or unpacked from `python`).
     pub interpreter_sums: &'static [InterpreterFile],
     /// The environment's Python, relative to `.venv`.
     pub venv_python: &'static str,
@@ -193,6 +197,7 @@ pub const TARGETS: &[Target] = &[
         }),
         llama_licence: None,
         interpreter_folder: "cpython-3.11.14-linux-x86_64-gnu",
+        python: None,
         interpreter_sums: &[
             InterpreterFile { file: "bin/python3.11", sha256: "6ff97f602038740073dca96714310a30e303332326268e0f1bb2767edc820944" },
             InterpreterFile { file: "lib/libpython3.11.so.1.0", sha256: "7f12c12f3a1d15355a4855f22cd12086ca60620d59db6b58df1a54df95040f18" },
@@ -213,6 +218,7 @@ pub const TARGETS: &[Target] = &[
         llama: None,
         llama_licence: None,
         interpreter_folder: "cpython-3.11.14-linux-aarch64-gnu",
+        python: None,
         interpreter_sums: &[],
         venv_python: "bin/python",
         tier: Tier::NotSupportedYet,
@@ -233,6 +239,7 @@ pub const TARGETS: &[Target] = &[
         }),
         llama_licence: Some(LLAMA_LICENCE),
         interpreter_folder: "cpython-3.11.14-windows-x86_64-none",
+        python: None,
         interpreter_sums: &[
             InterpreterFile { file: "python.exe", sha256: "77ce191aa5d30b17288a3d6adaf83813154998b8de82b82485d393d11ce47c58" },
             InterpreterFile { file: "python311.dll", sha256: "2401df7182ab25100deab6632cdd4029b0809ae9984c0bb6f44c8510df6b7ebd" },
@@ -256,6 +263,11 @@ pub const TARGETS: &[Target] = &[
         }),
         llama_licence: None,
         interpreter_folder: "cpython-3.11.14-macos-aarch64-none",
+        python: Some(Download {
+            url: "https://github.com/astral-sh/python-build-standalone/releases/download/20260211/cpython-3.11.14%2B20260211-aarch64-apple-darwin-install_only_stripped.tar.gz",
+            sha256: "d5f10f6fdc6f4afb5d251578edb89d8c0ece8f9f56e38b0019e2a94e8f0f4852",
+            archive: Archive::TarGz,
+        }),
         interpreter_sums: &[
             InterpreterFile { file: "bin/python3.11", sha256: "e6eedfbc57422e986a0e3b24b18ee45764b809ff1385d3af42e9c22b5bd00de5" },
             InterpreterFile { file: "lib/libpython3.11.dylib", sha256: "44f6c26021051a7168e9b149696f9c35a49e16f8b6c841ebd7a9c8994a7d9f2b" },
@@ -436,6 +448,41 @@ mod tests {
             if t.default_lock.is_some() {
                 let lock = chosen_lock(t, None).unwrap();
                 assert_eq!((lock.system, lock.processor), (t.system, t.processor));
+            }
+        }
+    }
+
+    /// macOS gets the publisher's archive by its pinned sum (uv's install rewrites the library), of the pinned
+    /// version and build, as a .tar.gz with a full sha256; the others leave the install to uv.
+    #[test]
+    fn the_python_archive_is_pinned_where_uv_would_change_the_files() {
+        for t in TARGETS {
+            assert_eq!(
+                t.python.is_some(),
+                t.system == System::MacOs,
+                "{:?} {:?}",
+                t.system,
+                t.processor
+            );
+            if let Some(archive) = &t.python {
+                let version = format!("cpython-{PYTHON_VERSION}%2B{PYTHON_BUILD}-");
+                assert!(archive.url.contains(&version), "{}", archive.url);
+                assert!(
+                    archive.url.contains(&format!("/download/{PYTHON_BUILD}/")),
+                    "{}",
+                    archive.url
+                );
+                assert!(
+                    archive.url.ends_with("-install_only_stripped.tar.gz"),
+                    "{}",
+                    archive.url
+                );
+                assert_eq!(archive.archive, Archive::TarGz);
+                assert_eq!(archive.sha256.len(), 64);
+                assert!(archive
+                    .sha256
+                    .bytes()
+                    .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()));
             }
         }
     }
