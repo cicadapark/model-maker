@@ -8,8 +8,8 @@ own measured need does not fit. `KNOWN_NEEDS_MB`, measured on the trials' machin
 droppable file pages counted, and PCs with less memory than it ran 0.2.0.
 
 On Linux the numbers are the kernel's own (/proc), as they were measured. Elsewhere (Windows, macOS) they come from
-psutil where it is installed: the memory now and free, and the peak where the system keeps one (Windows); a peak
-cannot be reset there, so it counts from the process's start. Without either, each says None and the guard lets the
+psutil where it is installed (Windows: the memory now and free, and the peak), and on macOS from the system's own
+physical footprint (now and peak); a peak cannot be reset there, so it counts from the process's start. Without either, each says None and the guard lets the
 stage start, saying the memory is not known.
 """
 
@@ -61,9 +61,28 @@ def _process_info():
         return None
 
 
+def _macos_self():
+    """On macOS, this process's memory (MB) as the system counts it: (its physical footprint now, its highest
+    footprint since it started, else getrusage's peak resident size); (None, None) elsewhere. The footprint, not the
+    resident size: macOS keeps freed pages counted as resident until another program needs them."""
+    if sys.platform != "darwin":
+        return None, None
+    from . import processes
+
+    now, peak = processes.macos_footprint_mb(os.getpid())
+    if peak is None:
+        import resource
+
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 2 ** 20
+    return now, peak
+
+
 def in_use_mb():
-    """This process's resident memory now (MB), or None where neither the kernel nor psutil says."""
+    """This process's memory now (MB): resident on Linux and Windows, the physical footprint on macOS; None where
+    neither the kernel nor psutil says."""
     found = _status("VmRSS")
+    if found is None:
+        found = _macos_self()[0]
     if found is None:
         info = _process_info()
         found = info.rss // 2 ** 20 if info is not None else None
@@ -71,9 +90,12 @@ def in_use_mb():
 
 
 def peak_mb():
-    """This process's peak resident memory (MB) since it started or since `reset_peak`, or None. Windows keeps its
-    peak working set (psutil's peak_wset); macOS keeps none psutil reads."""
+    """This process's peak memory (MB) since it started or since `reset_peak`, or None. Windows keeps its peak
+    working set (psutil's peak_wset); macOS its highest physical footprint (`_macos_self`), which cannot be reset, so
+    it counts from the process's start."""
     found = _status("VmHWM")
+    if found is None:
+        found = _macos_self()[1]
     if found is None:
         peak = getattr(_process_info(), "peak_wset", None)
         found = peak // 2 ** 20 if peak is not None else None
@@ -114,19 +136,26 @@ def give_back():
     """Freed memory handed back to the system. A stage's models closed and a job's arrays dropped are freed, but glibc
     keeps a freed heap for the process unless told (malloc_trim), and torch keeps the pinned memory it has freed for
     its next copy to the card: measured, closing the shape model left 3.5 of its 4.6 GB held, and malloc_trim gave all
-    but 0.3 GB back (docs/history/long-batch.md). Elsewhere than glibc, the trim is skipped."""
+    but 0.3 GB back (docs/history/long-batch.md). On macOS the allocator keeps freed large blocks in a cache for
+    reuse; malloc_zone_pressure_relief hands them back. On Windows nothing more is asked."""
     import gc
 
     from . import device
 
     gc.collect()
     device.release_cached(host_too=True)
-    if not sys.platform.startswith("linux"):
-        return
     try:
         import ctypes
 
-        ctypes.CDLL("libc.so.6").malloc_trim(0)
+        if sys.platform.startswith("linux"):
+            ctypes.CDLL("libc.so.6").malloc_trim(0)
+        elif sys.platform == "darwin":
+            # The default zone (where malloc's large blocks live), then every zone (NULL), as much as each can (goal 0).
+            system = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
+            system.malloc_default_zone.restype = ctypes.c_void_p
+            system.malloc_zone_pressure_relief.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
+            system.malloc_zone_pressure_relief(system.malloc_default_zone(), 0)
+            system.malloc_zone_pressure_relief(None, 0)
     except (OSError, AttributeError):
         pass
 
