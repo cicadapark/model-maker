@@ -352,7 +352,7 @@ jobs:
           if MODEL_MAKER_HOME=$(cygpath --windows "$home") powershell -NoProfile -ExecutionPolicy Bypass -File "$script"; then
             echo "an existing install was replaced"; exit 1
           fi
-          # The documentation page's sum differs: refused before the download, nothing installed.
+          # The second sum (cicadapark.com's copy) differs: refused before the download, nothing installed.
           echo "$(printf '0%.0s' {1..64})  $name" > "$serve/SHA256SUMS"
           if MODEL_MAKER_HOME=$(cygpath --windows "$RUNNER_TEMP/home2") powershell -NoProfile -ExecutionPolicy Bypass -File "$script"; then
             echo "a wrong sum was accepted"; exit 1

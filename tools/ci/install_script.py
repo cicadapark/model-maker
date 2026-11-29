@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """install.ps1 for one Windows release: the template tools/ci/install.ps1 with the version, the archive's address and
-sha256, and the address of the documentation page's list of sums written in.
+sha256, and the address of the list of sums on cicadapark.com (https://cicadapark.com/model-maker/VERSION/SHA256SUMS)
+written in.
 
     python3 -I tools/ci/install_script.py VERSION ARCHIVE ARCHIVE_URL SUMS_URL OUT [--test]
 
