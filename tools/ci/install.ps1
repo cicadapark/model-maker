@@ -1,8 +1,8 @@
 # model-maker's installer for Windows. Read it before you run it:
 #   powershell -ExecutionPolicy Bypass -c "irm https://github.com/cicadapark/model-maker/releases/download/v@VERSION@/install.ps1 | iex"
 # ("Bypass" lasts for that one PowerShell only: nothing is set for this PC or your account.)
-# What it does: downloads one archive, checks its SHA-256 against the sum written below AND the sum published on the
-# documentation page, and unpacks it into a folder of your own. It needs no administrator rights, changes nothing for
+# What it does: downloads one archive, checks its SHA-256 against the sum written below AND the copy of the sums on
+# cicadapark.com ($SumsUrl), and unpacks it into a folder of your own. It needs no administrator rights, changes nothing for
 # other users, and never turns off any protection of Windows.
 # This build is NOT signed: the two sums are how you know it is ours.
 $ErrorActionPreference = 'Stop'
@@ -11,7 +11,7 @@ $ProgressPreference = 'SilentlyContinue'
 $Version       = '@VERSION@'
 $ArchiveUrl    = '@ARCHIVE_URL@'
 $ArchiveSha256 = '@ARCHIVE_SHA256@'
-$SumsUrl       = '@SUMS_URL@'    # the documentation page's list of sums
+$SumsUrl       = '@SUMS_URL@'    # the list of sums on cicadapark.com (https://cicadapark.com/model-maker/<version>/SHA256SUMS)
 
 # Where it goes: MODEL_MAKER_HOME if you set it, else your own local programs folder.
 $Home_ = if ($env:MODEL_MAKER_HOME) { $env:MODEL_MAKER_HOME } else { Join-Path $env:LOCALAPPDATA 'model-maker' }
@@ -26,13 +26,13 @@ if (Test-Path -LiteralPath $Into) {
 
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls13
 
-# The second sum, from the documentation page: the line that names this archive. Read from the reply's bytes as UTF-8:
+# The second sum, from cicadapark.com: the line that names this archive. Read from the reply's bytes as UTF-8:
 # a file served without a text type (a release asset is application/octet-stream) has no text in .Content.
 $SumsReply = Invoke-WebRequest -UseBasicParsing $SumsUrl
 $SumsText  = [Text.Encoding]::UTF8.GetString($SumsReply.RawContentStream.ToArray()).TrimStart([char]0xFEFF)
 $Published = ($SumsText -split "`n" |
     Where-Object { $_ -match [regex]::Escape($Name) + '\s*$' } | ForEach-Object { ($_ -split '\s+')[0].ToLower() })
-if ($Published -ne $ArchiveSha256) { throw "The documentation page's sum for $Name is not this script's. Nothing was installed." }
+if ($Published -ne $ArchiveSha256) { throw "The sum for $Name at $SumsUrl is not this script's. Nothing was installed." }
 
 $Temp = Join-Path ([IO.Path]::GetTempPath()) ("model-maker-" + [guid]::NewGuid())
 New-Item -ItemType Directory $Temp | Out-Null
