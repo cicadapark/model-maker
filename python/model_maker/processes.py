@@ -4,7 +4,7 @@ model-maker tied to the program that started it.
 On Linux everything is as it was measured: the parent-death signal (prctl), a session of the child's own stopped
 with SIGTERM then SIGKILL, the server's libraries found through LD_LIBRARY_PATH, its memory read from /proc. On
 macOS the child's own session and the signals are as on Linux; there is no parent-death signal, so model-maker
-watches its starter instead, and a child is not yet tied to model-maker (a killed model-maker can leave it running).
+watches its starter instead, and a small watcher process ends a child when model-maker ends.
 On Windows a child goes into a job object that kills its members when model-maker's
 handle to it closes (however model-maker ends), and is stopped with TerminateProcess.
 """
@@ -135,9 +135,57 @@ def _windows_job():
     return _JOB
 
 
+# On macOS (no parent-death signal) a small watcher, a process of its own, ends the child's group when model-maker ends
+# however it ends: it was model-maker's child, so its parent changes when model-maker is gone. It ends by itself when
+# the child does.
+_MACOS_WATCHER = """
+import os, signal, sys, time
+parent, child = int(sys.argv[1]), int(sys.argv[2])
+
+def running(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        pass
+    return True
+
+while running(child):
+    if os.getppid() != parent:
+        for sig, seconds in ((signal.SIGTERM, 5.0), (signal.SIGKILL, 5.0)):
+            try:
+                os.killpg(child, sig)
+            except OSError:
+                sys.exit(0)
+            until = time.time() + seconds
+            while time.time() < until and running(child):
+                time.sleep(0.1)
+        sys.exit(0)
+    time.sleep(0.2)
+"""
+
+
+# The watchers started, kept so each is reaped (polled) rather than left a zombie or warned about.
+_watchers = []
+
+
 def tie_to_this_process(process):
-    """On Windows, `process` (a Popen) put into model-maker's job object, so it dies with model-maker. Elsewhere the
-    tie is set as the child starts (`start_options`'s preexec), and this does nothing. Whether it was tied here."""
+    """`process` (a Popen, started with `start_options`) tied to model-maker, so it dies with model-maker: on Windows
+    put into model-maker's job object; on macOS watched by a small process of its own (`_MACOS_WATCHER`); on Linux
+    the tie is set as the child starts (`start_options`'s preexec), and this does nothing. Whether it was tied here."""
+    if MACOS:
+        _watchers[:] = [w for w in _watchers if w.poll() is None]
+        try:
+            _watchers.append(subprocess.Popen(
+                [sys.executable, "-I", "-c", _MACOS_WATCHER, str(os.getpid()), str(process.pid)],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                close_fds=True, start_new_session=True))
+        except (OSError, AttributeError) as error:
+            print(f"model-maker: the started program could not be tied to this one: {error}", file=sys.stderr,
+                  flush=True)
+            return False
+        return True
     if not WINDOWS:
         return False
     try:
@@ -175,7 +223,41 @@ def memory_of(pid):
     found["VmRSS"] = info.rss // 2 ** 20
     if getattr(info, "peak_wset", None) is not None:
         found["VmHWM"] = info.peak_wset // 2 ** 20
+    elif MACOS:
+        peak = macos_peak_mb(pid)
+        if peak is not None:
+            found["VmHWM"] = peak
     return found
+
+
+# struct rusage_info_v4 (<sys/resource.h>): a 16-byte uuid, then 64-bit counters; these are their places.
+_RUSAGE_INFO_V4 = 4
+_RUSAGE_V4_COUNTERS = 35
+_PHYS_FOOTPRINT = 7
+_LIFETIME_MAX_PHYS_FOOTPRINT = 28
+
+
+def macos_footprint_mb(pid):
+    """On macOS, a process's physical footprint now and its highest since it started (MB; proc_pid_rusage's
+    ri_phys_footprint and ri_lifetime_max_phys_footprint, the counterparts of Linux's VmRSS and VmHWM the system keeps
+    for any process): (now, peak), each None when it cannot be read or does not add up (a peak under the now)."""
+    try:
+        counters = ctypes.c_uint64 * (2 + _RUSAGE_V4_COUNTERS)  # the uuid's 16 bytes as two counters
+        info = counters()
+        libproc = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True)
+        if libproc.proc_pid_rusage(ctypes.c_int(pid), ctypes.c_int(_RUSAGE_INFO_V4), ctypes.byref(info)) != 0:
+            return None, None
+    except (OSError, AttributeError):
+        return None, None
+    now, peak = info[2 + _PHYS_FOOTPRINT], info[2 + _LIFETIME_MAX_PHYS_FOOTPRINT]
+    if now == 0:
+        return None, None
+    return now // 2 ** 20, (peak // 2 ** 20 if peak >= now else None)
+
+
+def macos_peak_mb(pid):
+    """On macOS, a process's highest physical footprint since it started (MB), or None (`macos_footprint_mb`)."""
+    return macos_footprint_mb(pid)[1]
 
 
 # --- model-maker tied to its starter ---------------------------------------------------------------------------------
@@ -197,7 +279,9 @@ def parent_alive_check(worker, psutil_module=None, getppid=os.getppid):
             starter = psutil.Process(worker)
         except (OSError, psutil.Error):  # gone already
             return lambda: False
-        return starter.is_running
+        if WINDOWS:  # an ended parent's children keep its id as their parent's there
+            return starter.is_running
+        return lambda: starter.is_running() and getppid() == worker
     if WINDOWS:
         return None
     return lambda: getppid() == worker

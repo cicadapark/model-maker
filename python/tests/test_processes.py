@@ -7,11 +7,14 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import types
 import unittest
 from unittest import mock
 
 from model_maker import check_licences, memory, parent, processes
+
+from . import stand_ins
 
 LINUX = sys.platform.startswith("linux")
 
@@ -57,9 +60,33 @@ class Children(unittest.TestCase):
         self.assertEqual(processes._BasicLimits.LimitFlags.offset, 16)
         self.assertEqual(limits.BasicLimitInformation.LimitFlags, 0x2000)
 
-    @unittest.skipIf(processes.WINDOWS, "POSIX")
+    @unittest.skipUnless(processes.LINUX, "Linux ties at the start (the parent-death signal)")
     def test_tying_does_nothing_where_the_start_ties(self):
         self.assertFalse(processes.tie_to_this_process(object()))
+
+    @unittest.skipUnless(processes.MACOS, "macOS ties by a watcher")
+    def test_on_macos_a_watcher_ends_the_child_when_its_parent_ends(self):
+        # A stand-in model-maker starts a child, ties it, and is killed: the child goes too.
+        code = ("import subprocess, sys, time\n"
+                f"sys.path.insert(0, {os.path.dirname(os.path.dirname(processes.__file__))!r})\n"
+                "from model_maker import processes\n"
+                "c = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(600)'], "
+                "**processes.start_options())\n"
+                "print(c.pid, processes.tie_to_this_process(c), flush=True)\n"
+                "time.sleep(600)\n")
+        parent = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
+        try:
+            pid, tied = parent.stdout.readline().split()
+            self.assertEqual(tied, "True")
+            parent.kill()
+            parent.wait()
+            until = time.time() + 15
+            while time.time() < until and stand_ins.alive(int(pid)):
+                time.sleep(0.1)
+            self.assertFalse(stand_ins.alive(int(pid)), "the child outlived its parent")
+        finally:
+            parent.kill()
+            parent.wait()
 
     @unittest.skipIf(processes.WINDOWS, "POSIX")
     def test_a_child_that_ignores_sigterm_is_stopped_with_sigkill(self):
@@ -113,8 +140,14 @@ class Starter(unittest.TestCase):
         running = {"yes": True}
         stand_in = types.SimpleNamespace(
             Process=lambda pid: types.SimpleNamespace(is_running=lambda: running["yes"]), Error=LookupError)
-        alive = processes.parent_alive_check("77", psutil_module=stand_in)
+        parents = [77]
+        alive = processes.parent_alive_check("77", psutil_module=stand_in, getppid=lambda: parents[0])
         self.assertTrue(alive())
+        if not processes.WINDOWS:
+            # Still running, but no longer this process's parent (it was given to init or launchd): not the starter.
+            parents[0] = 1
+            self.assertFalse(alive())
+            parents[0] = 77
         running["yes"] = False
         self.assertFalse(alive())
 
@@ -189,11 +222,13 @@ class Memory(unittest.TestCase):
 
     def test_without_proc_psutil_says(self):
         with mock.patch.object(memory, "_psutil", self.stand_in), \
+                mock.patch.object(memory, "_macos_self", lambda: (None, None)), \
                 mock.patch("builtins.open", side_effect=FileNotFoundError("/proc")):
             self.assertEqual((memory.in_use_mb(), memory.peak_mb(), memory.free_mb()), (2048, 4096, 8192))
 
     def test_without_proc_or_psutil_nothing_is_known_and_the_guard_lets_a_stage_start(self):
         with mock.patch.object(memory, "_psutil", lambda: None), \
+                mock.patch.object(memory, "_macos_self", lambda: (None, None)), \
                 mock.patch("builtins.open", side_effect=FileNotFoundError("/proc")), \
                 mock.patch.dict(os.environ, {memory.CHECK_VARIABLE: "1"}):
             self.assertEqual((memory.in_use_mb(), memory.peak_mb(), memory.free_mb()), (None, None, None))
