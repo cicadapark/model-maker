@@ -149,7 +149,8 @@ class ThePainter(unittest.TestCase):
                                     child=self.child, **changes)
 
     def assert_nothing_left(self):
-        self.assertEqual(os.listdir(self.under), [])
+        # The work folder goes in every ending; a failed painter's log is kept beside it (kept_log).
+        self.assertEqual([f for f in os.listdir(self.under) if f != animal_painter.KEPT_LOG], [])
 
     def test_four_pictures_come_back_checked_and_the_work_folder_goes(self):
         made, result = self.paint()
@@ -210,6 +211,12 @@ class ThePainter(unittest.TestCase):
         os.remove(environment_python(self.root))
         with self.assertRaisesRegex(animal_painter.Failed, r"run (model-maker\.exe setup|\./setup\.sh) --with-animals"):
             self.paint()
+
+    def test_a_failed_painter_leaves_its_whole_log_and_says_where(self):
+        self.how("exit 4")
+        with self.assertRaisesRegex(animal_painter.Failed, "its whole log: .*animal-painter-failed.log"):
+            self.paint()
+        self.assertEqual(os.listdir(self.under), [animal_painter.KEPT_LOG])
 
     def test_each_wrong_ending_fails_in_plain_words_and_leaves_nothing(self):
         for how, words in (("exit 4", r"failed \(exit 4\)"), ("exit 3", "ran out of card memory"),

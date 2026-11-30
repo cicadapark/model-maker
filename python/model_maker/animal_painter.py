@@ -172,6 +172,20 @@ def last_words(log):
         return "no log"
 
 
+KEPT_LOG = "animal-painter-failed.log"
+
+
+def kept_log(log, under):
+    """The failed painter's whole log copied beside its work folder (which is removed): the cause of an error is often
+    lines above its last one (30 Nov: Windows' import error said "look up to see it"). Its path, or None."""
+    try:
+        kept = os.path.join(under, KEPT_LOG)
+        shutil.copyfile(log, kept)
+        return kept
+    except OSError:
+        return None
+
+
 def checked_pictures(work, asked, side):
     """The pictures the child says it made, each checked here: present, its sum as computed here, a side x side RGB
     picture. Returns [(asked picture, loaded picture)] in the asked order, and the child's result."""
@@ -242,7 +256,9 @@ def paint(pictures, weights, root, under, popen=subprocess.Popen, query=None, ch
             raise Failed("The animal painter ran out of card memory. Close other programs using the card and run the "
                          "same command again.")
         if code != 0:
-            raise Failed(f"The animal painter failed (exit {code}): {last_words(log)}")
+            kept = kept_log(log, under)
+            raise Failed(f"The animal painter failed (exit {code}): {last_words(log)}"
+                         + (f" (its whole log: {kept})" if kept else ""))
         wait_card_free(child_pid(work, process.pid), query=query)
         made, result = checked_pictures(work, asked, painter_settings["side"])
         result["wall_seconds"] = round(time.time() - started, 1)

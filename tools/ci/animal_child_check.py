@@ -27,9 +27,14 @@ def main():
         environment = animal_painter.child_environment(work)
         imported = subprocess.run(
             [python, "-I", "-B", "-c", "import torch, diffusers, transformers; print(torch.__version__, "
-             "diffusers.__version__, transformers.__version__)"],
+             "diffusers.__version__, transformers.__version__); "
+             # The painter's own pipeline (its module imports more than diffusers does: 30 Nov, it failed on Windows).
+             "from diffusers.pipelines.ernie_image import pipeline_ernie_image; print('ERNIE pipeline imported'); "
+             "import torch._dynamo; print('torch._dynamo imported')"],
             env=environment, cwd=work, capture_output=True, text=True, timeout=TIMEOUT)
-        print("imports:", imported.stdout.strip() or imported.stderr.strip()[-600:])
+        print("imports:", imported.stdout.strip())
+        if imported.returncode != 0:
+            print(imported.stderr.strip()[-4000:])
         if imported.returncode != 0:
             return f"the animal painter's libraries did not import in its clean environment (exit {imported.returncode})"
         request = os.path.join(work, "request.json")
