@@ -537,3 +537,23 @@ class ThePainterNamed(unittest.TestCase):
             with open(os.path.join(folder, "job.json"), "w") as file:
                 json.dump({"picture": {"painter": "ernie-image-turbo"}}, file)
             self.assertEqual({kind[1][0] for kind in credentials.job_pictures(folder).values()}, {"ernie-image-turbo"})
+
+    def test_a_job_record_naming_another_painter_or_damaged_is_refused_not_signed_as_the_object_painters(self):
+        import json
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as folder:
+            open(os.path.join(folder, "picture.png"), "wb").close()
+            with open(os.path.join(folder, "job.json"), "w") as file:
+                json.dump({"picture": {"painter": "some-other-painter"}}, file)
+            with self.assertRaisesRegex(ValueError, "does not have"):
+                credentials.job_pictures(folder)
+            with open(os.path.join(folder, "job.json"), "w") as file:
+                file.write("{not json")
+            with self.assertRaises(ValueError):
+                credentials.job_pictures(folder)
+            for record in ([], {"picture": "ernie-image-turbo"}):
+                with open(os.path.join(folder, "job.json"), "w") as file:
+                    json.dump(record, file)
+                with self.assertRaisesRegex(ValueError, "not one model-maker writes"):
+                    credentials.job_pictures(folder)
