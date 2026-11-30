@@ -492,6 +492,8 @@ def painter_of(record):
     """The picture painter a job's record names (an animal's), else the object painter. Only a painter model-maker
     has is accepted: a record naming any other (a planted or damaged job.json) is refused, never signed into a
     picture's credentials."""
+    if not isinstance(record, dict) or not isinstance(record.get("picture") or {}, dict):
+        raise ValueError("the job's record is not one model-maker writes; its pictures are not signed")
     named = (record.get("picture") or {}).get("painter") or OBJECT_PAINTER
     if named not in PAINTERS:
         raise ValueError(f"the job names a picture painter model-maker does not have: {str(named)[:80]}")
@@ -532,13 +534,17 @@ def _job_picture_kind(relative):
 
 def job_pictures(job_folder):
     """Every picture model-maker writes in a job's folder: {path: (digital source type, model ids)}; an animal's
-    (its job.json names its painter) with the animal painter in the object painter's place."""
+    (its job.json names its painter) with the animal painter in the object painter's place. A folder with no job.json
+    is an object's; a job.json that cannot be read, or that names a painter model-maker does not have, is refused
+    (ValueError), never signed as the object painter's."""
     painter = OBJECT_PAINTER
-    try:
-        with open(os.path.join(job_folder, "job.json")) as file:
-            painter = painter_of(json.load(file))
-    except (OSError, ValueError):
-        pass
+    record = os.path.join(job_folder, "job.json")
+    if os.path.exists(record):
+        try:
+            with open(record) as file:
+                painter = painter_of(json.load(file))
+        except OSError as error:
+            raise ValueError(f"{record}: cannot be read ({error.strerror}); its pictures are not signed") from error
     found = {}
     for root, _, names in os.walk(job_folder):
         for name in names:
