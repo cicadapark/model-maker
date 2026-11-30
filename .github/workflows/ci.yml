@@ -103,6 +103,12 @@ jobs:
           python -m venv .venv
           .venv/bin/pip install --quiet --no-deps --require-hashes --only-binary :all: -r python/requirements.lock
           .venv/bin/python -I python/model_maker/check_licences.py --list
+      - name: The animal painter's environment, the same check
+        run: |
+          rm -rf .venv  # a runner's disk holds one CUDA build of torch at a time
+          python -m venv .venv-animals
+          .venv-animals/bin/pip install --quiet --no-deps --require-hashes --only-binary :all: -r python/animal-painter.lock
+          .venv-animals/bin/python -I python/model_maker/check_licences.py --list
 
   audit:
     name: vulnerability audit (Python packages)
@@ -126,6 +132,10 @@ jobs:
           echo "ignored, as tools/ci/pip-audit-ignore.toml says why: $ignored"
           # shellcheck disable=SC2086
           .audit/bin/pip-audit --requirement python/requirements.lock --require-hashes --disable-pip --strict \
+            --progress-spinner off --desc $ignored
+          # The animal painter's own environment (python/animal-painter.lock), audited the same way.
+          # shellcheck disable=SC2086
+          .audit/bin/pip-audit --requirement python/animal-painter.lock --require-hashes --disable-pip --strict \
             --progress-spinner off --desc $ignored
       - name: Known vulnerabilities in the other platforms' locks
         # The same audit, the same ignore list, for each lock in python/locks/ as pip-audit can read it: a PyTorch build

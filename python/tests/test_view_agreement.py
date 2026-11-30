@@ -6,7 +6,7 @@ from unittest import mock
 import numpy as np
 from PIL import Image
 
-from model_maker import inspection, pipeline, view_agreement, words
+from model_maker import credentials, inspection, pipeline, view_agreement, words
 
 WHITE, BLACK = (0.92, 0.92, 0.9), (0.04, 0.04, 0.05)
 # Towards each of the six cameras, as paint.painted gives them: four round the object, then above and below.
@@ -102,6 +102,7 @@ class FakeJob:
     def __init__(self, folder):
         self.folder = folder
         self.subject = words.subject_of("a ceramic teapot")
+        self.record = {}
 
     def path(self, *parts):
         return os.path.join(self.folder, *parts)
@@ -110,8 +111,9 @@ class FakeJob:
 class RepaintTest(unittest.TestCase):
     def painted_by_seed(self, colours_by_seed, calls):
         def painted(painter, corners, triangles, rgb, mask, text, seed=0, views_out=None, report=print, steps=20,
-                    with_views=False, turn=None):
+                    with_views=False, turn=None, models=None):
             calls.append(seed)
+            self.assertEqual(models, tuple(credentials.OBJECT_MODELS))  # an object's views name its own models
             os.makedirs(views_out, exist_ok=True)
             for k in range(6):
                 Image.new("RGB", (8, 8), (seed, k, 0)).save(os.path.join(views_out, f"view-{k}.png"))

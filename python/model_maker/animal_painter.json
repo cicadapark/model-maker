@@ -1,0 +1,10 @@
+{
+ "registry_id": "ernie-image-turbo",
+ "folder": "ernie-image-turbo",
+ "pipeline": "ErnieImagePipeline",
+ "steps": 8,
+ "guidance": 1.0,
+ "side": 1024,
+ "store_fp8": true,
+ "use_prompt_enhancer": false
+}

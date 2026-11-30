@@ -2,3 +2,5 @@
 python/model_maker/version.txt export-subst
 # The licence texts setup carries are checked by their sha256 (setup/fetch_models.py): never converted to CRLF.
 setup/licences/* -text
+# The object lock is checked by its sha256 (python/tests/test_animal_painter_lock.py): never converted to CRLF.
+python/requirements.lock -text

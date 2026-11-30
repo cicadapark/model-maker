@@ -1,0 +1,14 @@
+# The animal painter's own Python packages, each with its licence: a second environment (.venv-animals), made only
+# when animals are set up (./setup.sh --with-animals), from python/animal-painter.lock (every version pinned, every
+# wheel's sha256). Its child process (model_maker/animal_painter_child.py) imports these and nothing of model-maker.
+# The versions are the ones its pictures were measured with (a picture painted again must be the same, pixel for pixel).
+torch==2.10.0               # BSD-3-Clause (from PyPI on Linux x86_64: the CUDA 12.8 build)
+diffusers==0.42.1           # Apache-2.0
+transformers==5.22.2        # Apache-2.0
+tokenizers==0.23.3          # Apache-2.0
+accelerate==1.15.0          # Apache-2.0
+safetensors==0.8.0          # Apache-2.0
+huggingface-hub==2.4.0      # Apache-2.0
+peft==0.21.2                # Apache-2.0 (diffusers loads with it installed, as measured)
+pillow==13.0.0              # MIT-CMU
+numpy==2.4.6                # BSD-3-Clause

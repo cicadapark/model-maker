@@ -37,6 +37,18 @@ class TheTrialPromptsAreReadAsMeant(unittest.TestCase):
             subject = words.subject_of(prompt)
             self.assertIn(subject.noun, ("chess board", "chessboard"), prompt)
         self.assertEqual(words.subject_of("a chess knight").noun, "chess")
+
+    def test_a_chess_alone_is_no_thing_and_a_bench_seats_several(self):
+        # The facts trial F0 (18 Nov 2026) pointed at two table faults, fixed from common knowledge: "a chess" alone
+        # was read as a 10 cm piece (the tables hold no chess set: it is an unknown thing now), and a bench was 0.5 m.
+        for prompt in ("a chess", "a wooden chess", "chess"):
+            subject = words.subject_of(prompt)
+            self.assertEqual((subject.noun, subject.size_m), ("", words.UNKNOWN_SIZE_M), prompt)
+        self.assertEqual(words.subject_of("a chess pawn").noun, "chess")
+        self.assertEqual(words.subject_of("a chess board").noun, "chess board")
+        for prompt in ("a bench", "a wooden bench", "a stone garden bench"):
+            subject = words.subject_of(prompt)
+            self.assertEqual((subject.noun, subject.size_m), ("bench", 1.5), prompt)
         self.assertIn("chess board", words.LYING)
 
     def test_a_known_word_before_another_noun_is_not_the_thing(self):

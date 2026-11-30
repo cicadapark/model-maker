@@ -325,6 +325,21 @@ def four_bit_refusal(device, version=version_of, found=importlib.util.find_spec)
 CARD_STAGES = ("pictures", "shape", "paint")
 
 
+# Animals (the animal painter, ERNIE-Image-Turbo, in a process of its own: animal_painter, animal_painter_child) are
+# measured only on an NVIDIA card under Linux; the child calls CUDA itself and the parent uses POSIX process groups.
+ANIMAL_BACKENDS = ("cuda",)
+
+
+def animal_refusal(device, system=None):
+    """Why animals cannot be made on this computer, in plain words, or None: Linux and an NVIDIA card only (0.5)."""
+    system = system or sys.platform
+    if not system.startswith("linux"):
+        return "Animals are made on Linux with an NVIDIA card only for now; other systems come later."
+    if device.backend not in ANIMAL_BACKENDS:
+        return f"Animals need an NVIDIA card (CUDA); this computer runs on {WHAT[device.backend]}."
+    return None
+
+
 def stage_refusal(stage, device, four_bit=None):
     """Why a card stage ("pictures", "shape", "paint") cannot run on `device` ("" when it can). `four_bit` defaults to
     four_bit_refusal as it is when called (so a test's stand-in for it is the one asked)."""

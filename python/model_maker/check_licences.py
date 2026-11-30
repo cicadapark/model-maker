@@ -78,6 +78,12 @@ ALLOWED_BUNDLED = {
     # licence, the same text, byte for byte, as cuBLAS's.
     "libcufile": NVIDIA, "libnvshmem": NVIDIA, "nvshmem_bootstrap_": NVIDIA, "nvshmem_transport_": NVIDIA,
     "libnccl": "BSD-3-Clause (NVIDIA NCCL)",
+    # The animal painter's environment (python/animal-painter.lock, torch 2.10's CUDA 12.8 build) adds these; each
+    # wheel's License.txt read: the same NVIDIA CUDA licence as the libraries above (nvidia-nvshmem-cu12 and
+    # nvidia-cufile-cu12, as locked), and Triton's own MIT LICENSE for its two instrumentation libraries.
+    "libnvshmem": NVIDIA, "nvshmem_bootstrap_": NVIDIA, "nvshmem_transport_": NVIDIA,
+    "libcufile": NVIDIA,
+    "libGPUInstrumentationTestLib": "MIT (Triton)", "libPrintLoadStoreMemSpaces": "MIT (Triton)",
     # pillow's (and torchvision's) picture libraries
     "libjpeg": "IJG and BSD-3-Clause (libjpeg-turbo)", "libpng16": "libpng-2.0", "libz": "Zlib",
     "libwebp": "BSD-3-Clause", "libsharpyuv": "BSD-3-Clause", "libtiff": "libtiff (BSD-like)",

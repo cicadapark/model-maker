@@ -88,14 +88,14 @@ def _check_rows(checks):
     return "\n".join(rows)
 
 
-def pictures_written(folder, pictures, signed=False):
+def pictures_written(folder, pictures, signed=False, painter=None):
     """The report's pictures (`pictures`: {file name: (PIL image, caption)}) written into `folder`; `signed`: each with
     its content credentials, as model-maker's own work (credentials.report_picture_kind)."""
     os.makedirs(folder, exist_ok=True)
     for name, (image, _) in pictures.items():
         path = os.path.join(folder, name)
         if signed:
-            source_type, model_ids = credentials.report_picture_kind(name)
+            source_type, model_ids = credentials.report_picture_kind(name, painter or credentials.OBJECT_PAINTER)
             credentials.save_picture(image, path, model_ids, source_type)
         else:
             image.save(path)

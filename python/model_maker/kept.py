@@ -129,6 +129,15 @@ class Kept:
 
         memory.give_back()
 
+    def closed(self, name):
+        """The model `name` closed if it is loaded, whatever a warm process keeps (the animal painter's process needs
+        the card and the computer's memory the object painter holds)."""
+        if name in self.models:
+            close(self.models.pop(name))
+            from . import memory
+
+            memory.give_back()
+
     def close(self):
         from . import memory
 

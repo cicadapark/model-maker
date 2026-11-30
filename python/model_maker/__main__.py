@@ -34,7 +34,7 @@ os.environ["TRANSFORMERS_OFFLINE"] = "1"
 # No bytecode cached beside the models' own code: their folders hold only what the registry lists (registry.py).
 sys.dont_write_bytecode = True
 
-from . import pipeline, words  # noqa: E402
+from . import facts, pipeline, words  # noqa: E402
 
 
 def yes_no(text):
@@ -146,7 +146,11 @@ def made(prompt, out, size, stands, symmetric, settings, stages, kept=None):
         ledger.refused(subject.prompt, out, subject.not_yet)
         return 2, None
     folder = pipeline.job_folder(out, prompt, size, stands, symmetric, getattr(settings, "attempt", 0))
-    job = pipeline.Job(folder, prompt, size, stands, symmetric, settings=settings)
+    try:
+        job = pipeline.Job(folder, prompt, size, stands, symmetric, settings=settings)
+    finally:
+        # The language model asked for an unlisted thing's size is stopped before the card's stages.
+        facts.close(settings)
     started = time.time()
     try:
         pipeline.run([job], settings, report, stages, kept)
@@ -174,13 +178,17 @@ def batch(args):
 
     settings = settings_of(args)
     jobs = {}
-    for prompt in prompts_in(args.prompts):
-        folder = pipeline.job_folder(args.out, prompt, args.size, attempt=settings.attempt)
-        if folder in jobs:
-            # The same prompt twice is one job, counted once (two Jobs on one folder would overwrite each other).
-            print(f"{prompt}: asked again; made once ({folder})")
-            continue
-        jobs[folder] = pipeline.Job(folder, prompt, args.size, settings=settings)
+    try:
+        for prompt in prompts_in(args.prompts):
+            folder = pipeline.job_folder(args.out, prompt, args.size, attempt=settings.attempt)
+            if folder in jobs:
+                # The same prompt twice is one job, counted once (two Jobs on one folder would overwrite each other).
+                print(f"{prompt}: asked again; made once ({folder})")
+                continue
+            jobs[folder] = pipeline.Job(folder, prompt, args.size, settings=settings)
+    finally:
+        # One language model for every unlisted thing's size, stopped before the card's stages.
+        facts.close(settings)
     jobs = list(jobs.values())
     ledger.run_began(max(1, sum(not job.subject.not_yet for job in jobs)))
     started = time.time()
@@ -273,6 +281,7 @@ def reproduce(args):
     def remake(order, out):
         settings = pipeline.Settings(models=args.models, sources=args.sources, verify=not args.no_verify,
                                      **order.settings)
+        settings.facts_answers = order.facts
         _, job = made(order.prompt, out, order.size_m, order.stands, order.symmetric, settings,
                       ["pictures", "shape", "paint", "finish"])
         return job.folder if job is not None else None

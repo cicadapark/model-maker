@@ -419,11 +419,23 @@ class TheRecord(unittest.TestCase):
 class OnlyHere(unittest.TestCase):
     """The device layer is the one place that names a backend: no other module writes "cuda" or calls torch.cuda."""
 
+    # Programs of their own environment, not model_maker modules when they run: the animal painter's child imports
+    # only the standard library, torch, diffusers and pillow (never model_maker, so it cannot use this layer; its
+    # docstring says why), and it is never started off Linux with an NVIDIA card: animal_pictures.stage refuses the
+    # animals first (device.animal_refusal; tests/test_animal_pictures.py). Held to its imports by the next test.
+    SEPARATE_PROGRAMS = {"animal_painter_child.py"}
+
+    def test_a_separate_program_imports_nothing_of_model_maker(self):
+        imports = re.compile(r"^\s*(from\s+(\.|model_maker)|import\s+model_maker)", re.MULTILINE)
+        for name in sorted(self.SEPARATE_PROGRAMS):
+            with open(os.path.join(PACKAGE, name), encoding="utf-8") as file:
+                self.assertIsNone(imports.search(file.read()), name)
+
     def test_no_other_module_names_a_backend(self):
         named = re.compile(r"""["']cuda["']|torch\.cuda|torch\.mps|torch\.xpu|float16|bfloat16|\.pin_memory\(""")
         found = []
         for name in sorted(os.listdir(PACKAGE)):
-            if not name.endswith(".py") or name == "device.py":
+            if not name.endswith(".py") or name == "device.py" or name in self.SEPARATE_PROGRAMS:
                 continue
             with open(os.path.join(PACKAGE, name), encoding="utf-8") as file:
                 for number, line in enumerate(file, 1):

@@ -1,0 +1,203 @@
+"""The animal painter's own process: paints the pictures a request names and exits.
+
+It runs from the animal painter's environment (.venv-animals: python/animal-painter.lock), started by
+model_maker/animal_painter.py as
+
+    .venv-animals/bin/python -I -B animal_painter_child.py --request REQUEST.json --out FOLDER
+
+and imports only the standard library, torch, diffusers and pillow (never model_maker: the two environments hold
+different versions). Its steps are the ones the animal pictures were measured with: the text encoder alone on the
+card, every prompt encoded, the encoder freed; then the painter, its transformer stored in 8-bit floats and computed
+in bf16; each picture from a CPU generator seeded with its seed. Weights are read from the request's folder only
+(already checked against the registry by the caller), safetensors only, no code from the hub, no prompt enhancer.
+
+The request (JSON): {"format": 1, "weights": FOLDER, "settings": {...animal_painter.json...},
+"pictures": [{"words": ..., "seed": N, "file": NAME.png}, ...]}. A file name is a bare name ending in .png.
+Writes each picture whole (a .part file renamed), then result.json last. Exit codes: 0 done; 2 a bad request; 3 out of
+the card's memory; 4 any other failure (the log's last line says which)."""
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import resource
+import sys
+import time
+
+FORMAT = 1
+FILE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,80}\.png$")
+SETTINGS_KEYS = {"registry_id", "folder", "pipeline", "steps", "guidance", "side", "store_fp8", "use_prompt_enhancer"}
+BAD_REQUEST, OUT_OF_MEMORY, FAILED = 2, 3, 4
+
+
+class BadRequest(Exception):
+    pass
+
+
+def checked_request(request):
+    """The request, or BadRequest saying what is wrong with it."""
+    if not isinstance(request, dict) or request.get("format") != FORMAT:
+        raise BadRequest(f"not a format {FORMAT} request")
+    for key in ("weights", "settings", "pictures"):
+        if key not in request:
+            raise BadRequest(f"no {key}")
+    settings = request["settings"]
+    if not isinstance(settings, dict) or set(settings) != SETTINGS_KEYS:
+        raise BadRequest("the settings are not the animal painter's")
+    if settings["pipeline"] != "ErnieImagePipeline" or settings["use_prompt_enhancer"]:
+        raise BadRequest("only the measured pipeline, without its prompt enhancer")
+    if not isinstance(request["weights"], str) or not os.path.isabs(request["weights"]):
+        raise BadRequest("the weights folder is not an absolute path")
+    pictures = request["pictures"]
+    if not isinstance(pictures, list) or not pictures:
+        raise BadRequest("no pictures asked for")
+    names = set()
+    for picture in pictures:
+        if not isinstance(picture, dict) or set(picture) != {"words", "seed", "file"}:
+            raise BadRequest("a picture is not {words, seed, file}")
+        if not isinstance(picture["words"], str) or not picture["words"].strip():
+            raise BadRequest("a picture has no words")
+        if not isinstance(picture["seed"], int) or isinstance(picture["seed"], bool) or not 0 <= picture["seed"] < 2 ** 63:
+            raise BadRequest("a seed is not a whole number")
+        if not isinstance(picture["file"], str) or not FILE_NAME.match(picture["file"]):
+            raise BadRequest(f"not a bare picture file name: {picture['file']!r}")
+        if picture["file"] in names:
+            raise BadRequest(f"a file name twice: {picture['file']}")
+        names.add(picture["file"])
+    return request
+
+
+def written_whole(path, write):
+    part = path + ".part"
+    write(part)
+    os.replace(part, path)
+
+
+def sha256_of(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as file:
+        for block in iter(lambda: file.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def to_device(value, device):
+    import torch
+
+    if isinstance(value, torch.Tensor):
+        return value.to(device)
+    if isinstance(value, dict):
+        return {k: to_device(v, device) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return type(value)(to_device(v, device) for v in value)
+    return value
+
+
+def free_card():
+    import gc
+
+    import torch
+
+    gc.collect()
+    torch.cuda.empty_cache()
+
+
+def encoded(pipe_class, weights, words_list):
+    """Every prompt's encoding, made with the text encoder alone on the card, kept in the computer's memory."""
+    import torch
+
+    pipe = pipe_class.from_pretrained(weights, transformer=None, vae=None, torch_dtype=torch.bfloat16,
+                                      local_files_only=True, use_safetensors=True, pe=None, pe_tokenizer=None)
+    pipe.text_encoder.to("cuda")
+    out = {}
+    with torch.no_grad():
+        for words in words_list:
+            out[words] = to_device({"prompt_embeds": pipe.encode_prompt(prompt=words, device="cuda")}, "cpu")
+    del pipe
+    free_card()
+    return out
+
+
+def painter(pipe_class, weights, settings):
+    import torch
+
+    pipe = pipe_class.from_pretrained(weights, text_encoder=None, tokenizer=None, torch_dtype=torch.bfloat16,
+                                      local_files_only=True, use_safetensors=True, pe=None, pe_tokenizer=None)
+    if settings["store_fp8"]:
+        pipe.transformer.enable_layerwise_casting(storage_dtype=torch.float8_e4m3fn, compute_dtype=torch.bfloat16)
+    pipe.to("cuda")
+    pipe.set_progress_bar_config(disable=True)
+    return pipe
+
+
+def painted(request, out):
+    import diffusers
+    import torch
+    import transformers
+
+    settings, weights = request["settings"], request["weights"]
+    pipe_class = getattr(diffusers, settings["pipeline"])
+    started = time.time()
+    encodings = encoded(pipe_class, weights, sorted({p["words"] for p in request["pictures"]}))
+    encode_seconds = time.time() - started
+    pipe = painter(pipe_class, weights, settings)
+    load_seconds = time.time() - started - encode_seconds
+    side = settings["side"]
+    made = []
+    for picture in request["pictures"]:
+        torch.cuda.reset_peak_memory_stats()
+        began = time.time()
+        with torch.no_grad():
+            image = pipe(**to_device(encodings[picture["words"]], "cuda"), height=side, width=side,
+                         num_inference_steps=settings["steps"], guidance_scale=settings["guidance"],
+                         generator=torch.Generator("cpu").manual_seed(picture["seed"]),
+                         use_pe=False).images[0]
+        path = os.path.join(out, picture["file"])
+        written_whole(path, lambda part: image.save(part, format="PNG"))
+        made.append({"file": picture["file"], "seed": picture["seed"], "sha256": sha256_of(path),
+                     "seconds": round(time.time() - began, 2),
+                     "card_allocated_mb": round(torch.cuda.max_memory_allocated() / 2 ** 20),
+                     "card_reserved_mb": round(torch.cuda.max_memory_reserved() / 2 ** 20)})
+        print(json.dumps(made[-1]), flush=True)
+    return {"format": FORMAT, "pictures": made, "encode_seconds": round(encode_seconds, 1),
+            "load_seconds": round(load_seconds, 1),
+            "resident_peak_mb": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024),
+            "versions": {"torch": torch.__version__, "diffusers": diffusers.__version__,
+                         "transformers": transformers.__version__},
+            "card": torch.cuda.get_device_name(0)}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--request", required=True)
+    parser.add_argument("--out", required=True)
+    args = parser.parse_args(argv)
+    try:
+        with open(args.request) as file:
+            request = checked_request(json.load(file))
+        if not os.path.isdir(args.out):
+            raise BadRequest("the output folder is not there")
+        if not os.path.isdir(request["weights"]):
+            raise BadRequest("the weights folder is not there")
+    except (OSError, ValueError, BadRequest) as error:
+        print(f"animal painter: bad request: {error}", file=sys.stderr, flush=True)
+        return BAD_REQUEST
+    try:
+        result = painted(request, args.out)
+    except Exception as error:  # noqa: BLE001 - the caller reads the exit code and this line, never a traceback
+        out_of_memory = type(error).__name__ == "OutOfMemoryError" or "out of memory" in str(error).lower()
+        print(f"animal painter: {'out of the card memory' if out_of_memory else 'failed'}: "
+              f"{type(error).__name__}: {str(error).splitlines()[0][:300] if str(error) else ''}",
+              file=sys.stderr, flush=True)
+        return OUT_OF_MEMORY if out_of_memory else FAILED
+    def write_result(part):
+        with open(part, "w") as file:
+            json.dump(result, file, indent=1)
+
+    written_whole(os.path.join(args.out, "result.json"), write_result)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

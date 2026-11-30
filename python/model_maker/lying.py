@@ -102,7 +102,12 @@ def laid(subject, corners, triangles):
     """The surface laid on its likeliest resting face when its words say it lies (else as it is): (corners,
     triangles, record). The record says whether it was laid, the pose (its share, how far it turned) and the
     other poses, and holds the rotation and shift that took the made shape to the laid one. A hafted weapon is turned
-    instead so its haft stands upright, head up (`upright`), with a record of the same kind."""
+    instead so its haft stands upright, head up (`upright`), and an animal to rest as its pose says (`animal_up`),
+    each with a record of the same kind."""
+    if subject.kind == "animal":
+        from . import animal_up
+
+        return animal_up.turned(subject, corners, triangles)
     if subject.weapon_kind == "hafted":
         from . import upright
 
@@ -149,5 +154,5 @@ def lay_check(record):
     weapon, its turn upright."""
     from .picture_checks import Check
 
-    return Check("haft upright" if record.get("upright") else "laid on its broad face", record.get("turned_deg", 0.0), 0.0, "°", True, record["words"],
-                 counted=False)
+    name = record.get("check") or ("haft upright" if record.get("upright") else "laid on its broad face")
+    return Check(name, record.get("turned_deg", 0.0), 0.0, "°", True, record["words"], counted=False)
