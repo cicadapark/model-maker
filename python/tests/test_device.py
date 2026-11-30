@@ -420,16 +420,33 @@ class OnlyHere(unittest.TestCase):
     """The device layer is the one place that names a backend: no other module writes "cuda" or calls torch.cuda."""
 
     # Programs of their own environment, not model_maker modules when they run: the animal painter's child imports
-    # only the standard library, torch, diffusers and pillow (never model_maker, so it cannot use this layer; its
-    # docstring says why), and it is never started off Linux with an NVIDIA card: animal_pictures.stage refuses the
-    # animals first (device.animal_refusal; tests/test_animal_pictures.py). Held to its imports by the next test.
-    SEPARATE_PROGRAMS = {"animal_painter_child.py"}
+    # only the standard library, torch, diffusers and transformers (never model_maker, so it cannot use this layer;
+    # its docstring says why), and it is never started off Linux with an NVIDIA card: animal_pictures.stage refuses
+    # the animals first (device.animal_refusal; tests/test_animal_pictures.py). Held to its imports by the next test:
+    # each program's own allow-list, read from its syntax tree, so no import of any spelling gets past it.
+    SEPARATE_PROGRAMS = {"animal_painter_child.py": {"argparse", "gc", "hashlib", "json", "os", "re", "resource", "sys",
+                                                     "time", "torch", "diffusers", "transformers"}}
 
-    def test_a_separate_program_imports_nothing_of_model_maker(self):
-        imports = re.compile(r"^\s*(from\s+(\.|model_maker)|import\s+model_maker)", re.MULTILINE)
-        for name in sorted(self.SEPARATE_PROGRAMS):
-            with open(os.path.join(PACKAGE, name), encoding="utf-8") as file:
-                self.assertIsNone(imports.search(file.read()), name)
+    def test_a_separate_program_imports_only_its_allowed_modules(self):
+        import ast
+
+        for name, allowed in sorted(self.SEPARATE_PROGRAMS.items()):
+            with self.subTest(name):
+                with open(os.path.join(PACKAGE, name), encoding="utf-8") as file:
+                    tree = ast.parse(file.read(), name)
+                imported, dynamic = set(), []
+                for node in ast.walk(tree):
+                    if isinstance(node, ast.Import):
+                        imported.update(alias.name.split(".")[0] for alias in node.names)
+                    elif isinstance(node, ast.ImportFrom):
+                        imported.add("." * node.level + (node.module or "").split(".")[0])
+                    elif isinstance(node, (ast.Name, ast.Attribute)):
+                        # Named at all, not only called: "run = exec; run(...)" is caught too.
+                        named = node.attr if isinstance(node, ast.Attribute) else node.id
+                        if named in ("__import__", "import_module", "exec", "eval"):
+                            dynamic.append(f"line {node.lineno}: {named}")
+                self.assertEqual(sorted(imported - allowed), [], f"{name} imports outside its allow-list")
+                self.assertEqual(dynamic, [], f"{name} imports or runs code by name")
 
     def test_no_other_module_names_a_backend(self):
         named = re.compile(r"""["']cuda["']|torch\.cuda|torch\.mps|torch\.xpu|float16|bfloat16|\.pin_memory\(""")
