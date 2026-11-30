@@ -28,7 +28,10 @@ class Memory(unittest.TestCase):
         self.assertLess(memory.in_use_mb(), held + 100)
 
     def test_a_stage_needing_more_than_is_free_is_refused_and_says_why(self):
-        with mock.patch.object(memory, "free_mb", return_value=2000), \
+        # The check on, whatever the person's own setting (setup's self-test ran with it set to 0, 30 Nov).
+        outside = {k: v for k, v in os.environ.items() if k != memory.CHECK_VARIABLE}
+        with mock.patch.dict(os.environ, outside, clear=True), \
+                mock.patch.object(memory, "free_mb", return_value=2000), \
                 mock.patch.object(memory, "in_use_mb", return_value=1000):
             room, why = memory.room_for("paint", 4000)
             self.assertFalse(room)
