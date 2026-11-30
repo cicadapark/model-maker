@@ -339,6 +339,17 @@ def card_before(run):
     return card
 
 
+class WhereAnimalsAreMade(unittest.TestCase):
+    def test_linux_and_windows_with_an_nvidia_card(self):
+        for system in ("linux", "win32"):
+            self.assertIsNone(device.animal_refusal(device.Device("cuda"), system), system)
+            self.assertRegex(device.animal_refusal(device.Device("cpu"), system), "need an NVIDIA card")
+
+    def test_other_systems_not_yet(self):
+        for system in ("darwin", "freebsd14"):
+            self.assertRegex(device.animal_refusal(device.Device("cuda"), system), "Linux or Windows .* come later")
+
+
 class TheRecord(unittest.TestCase):
     def card(self, environ, run, system="Linux", arch="x86_64"):
         with mock.patch.object(device, "intel_card", lambda: None):
@@ -421,11 +432,12 @@ class OnlyHere(unittest.TestCase):
 
     # Programs of their own environment, not model_maker modules when they run: the animal painter's child imports
     # only the standard library, torch, diffusers and transformers (never model_maker, so it cannot use this layer;
-    # its docstring says why), and it is never started off Linux with an NVIDIA card: animal_pictures.stage refuses
+    # its docstring says why), and it is never started off Linux or Windows with an NVIDIA card: animal_pictures.stage refuses
     # the animals first (device.animal_refusal; tests/test_animal_pictures.py). Held to its imports by the next test:
     # each program's own allow-list, read from its syntax tree, so no import of any spelling gets past it.
-    SEPARATE_PROGRAMS = {"animal_painter_child.py": {"argparse", "gc", "hashlib", "json", "os", "re", "resource", "sys",
-                                                     "time", "torch", "diffusers", "transformers"}}
+    SEPARATE_PROGRAMS = {"animal_painter_child.py": {"argparse", "ctypes", "gc", "hashlib", "json", "os", "re",
+                                                     "resource", "sys", "time", "torch", "diffusers",
+                                                     "transformers"}}
 
     def test_a_separate_program_imports_only_its_allowed_modules(self):
         import ast

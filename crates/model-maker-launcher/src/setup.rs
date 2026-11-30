@@ -20,6 +20,8 @@ pub struct Options {
     pub skip_models: bool,
     pub skip_tests: bool,
     pub without_question_judge: bool,
+    /// The animal painter and its own environment (.venv-animals) too.
+    pub with_animals: bool,
     pub lock: Option<String>,
     pub models: Option<PathBuf>,
     pub sources: Option<PathBuf>,
@@ -441,13 +443,12 @@ fn wheels_source(given: Option<&str>) -> Result<Option<String>, Stopped> {
 /// Exactly the lock: what is not in it is removed, and every wheel must match one of its sums.
 fn installed_packages(
     place: &Place,
-    target: &Target,
+    venv_python: &Path,
     lock: &Lock,
     uv: &Path,
     wheels: Option<&str>,
 ) -> Result<(), Stopped> {
     let started = Instant::now();
-    let venv_python = place.venv_python(target);
     let lock_file = place.repository.join(lock.file);
     let wheels = wheels_source(wheels)?;
     let synced = match &wheels {
@@ -463,13 +464,13 @@ fn installed_packages(
         }
     };
     ran(
-        uv_command(place, uv).args(sync_arguments(&venv_python, &synced, wheels.as_deref())),
+        uv_command(place, uv).args(sync_arguments(venv_python, &synced, wheels.as_deref())),
         "uv pip sync",
     )?;
     ran(
         uv_command(place, uv)
             .args(["pip", "check", "--quiet", "--python"])
-            .arg(&venv_python),
+            .arg(venv_python),
         "uv pip check",
     )?;
     println!(
@@ -478,7 +479,7 @@ fn installed_packages(
         started.elapsed().as_secs()
     );
     ran(
-        Command::new(&venv_python)
+        Command::new(venv_python)
             .arg("-I")
             .arg(
                 place
@@ -490,6 +491,89 @@ fn installed_packages(
             .current_dir(&place.repository),
         "the licence check",
     )
+}
+
+/// The animal painter's environment's folder, beside .venv (setup.sh's name, which the pipeline looks for).
+pub const ANIMAL_ENVIRONMENT: &str = ".venv-animals";
+
+/// The animal painter's lock when `--with-animals` was given, refused before anything changes when it cannot be: not
+/// with `--without-question-judge` (the judge chooses each animal's picture), and not where animals are not made.
+fn animals_wanted(options: &Options, target: &Target) -> Result<Option<&'static Lock>, Stopped> {
+    if !options.with_animals {
+        return Ok(None);
+    }
+    if options.without_question_judge {
+        return Err(stopped(
+            "--with-animals needs the question judge (it chooses each animal's picture): leave out \
+             --without-question-judge",
+        ));
+    }
+    platform::animal_lock(target).map(Some).ok_or_else(|| {
+        stopped("animals are made on Linux or Windows on x86_64 with an NVIDIA card only for now")
+    })
+}
+
+/// The animal painter's own environment (setup.sh's install_animal_environment): the same Python, exactly its lock,
+/// every wheel's sum and every licence checked with its own Python.
+fn installed_animal_environment(
+    place: &Place,
+    target: &Target,
+    system: System,
+    lock: &Lock,
+    uv: &Path,
+    wheels: Option<&str>,
+) -> Result<(), Stopped> {
+    let wanted = platform::PYTHON_VERSION;
+    let folder = place.repository.join(ANIMAL_ENVIRONMENT);
+    let python = folder.join(target.venv_python);
+    let version = "import platform; print(platform.python_version())";
+    // Made on the interpreter setup checked by its sums, never another one left there before. Compared as real paths:
+    // uv may name it through its own link (cpython-3.11-... for cpython-3.11.14-..., seen on Windows).
+    let checked = interpreter::home(&place.tools, target);
+    let on_checked_python = |folder: &Path| same_folder(venv_home(folder), &checked);
+    if version_of(&python, &["-I", "-c", version]).as_deref() == Some(wanted)
+        && on_checked_python(&folder)
+    {
+        println!("The animal painter's environment: {ANIMAL_ENVIRONMENT} already there");
+    } else {
+        let _ = std::fs::remove_dir_all(&folder);
+        ran(
+            uv_command(place, uv)
+                .args(["venv", "--quiet", "--python"])
+                .arg(interpreter::executable(&checked, system))
+                .arg(&folder),
+            "uv venv (the animal painter's)",
+        )?;
+        if !on_checked_python(&folder) {
+            return Err(stopped(format!(
+                "{ANIMAL_ENVIRONMENT} was not made on the checked Python ({:?}, not {}); refusing it",
+                venv_home(&folder),
+                checked.display()
+            )));
+        }
+        println!("The animal painter's environment: {ANIMAL_ENVIRONMENT} made");
+    }
+    installed_packages(place, &python, lock, uv, wheels)
+}
+
+/// Whether a venv's `home` is the interpreter folder `checked` (its bin/ on Linux and macOS), as real paths.
+fn same_folder(home: Option<String>, checked: &Path) -> bool {
+    // paths::real: links resolved, written as Windows' own programs write them; a path that is not there stays as it is.
+    let real = |path: &Path| path.exists().then(|| crate::paths::real(path));
+    let Some(home) = home.map(PathBuf::from) else {
+        return false;
+    };
+    let wanted = real(checked);
+    wanted.is_some() && (real(&home) == wanted || home.parent().and_then(real) == wanted)
+}
+
+/// The `home` a venv's pyvenv.cfg names: the folder of the Python it was made on.
+fn venv_home(venv: &Path) -> Option<String> {
+    let config = std::fs::read_to_string(venv.join("pyvenv.cfg")).ok()?;
+    config.lines().find_map(|line| {
+        let (key, value) = line.split_once('=')?;
+        (key.trim() == "home").then(|| value.trim().to_string())
+    })
 }
 
 /// The test certificate that signs the pictures' content credentials (unless the person gives their own).
@@ -507,6 +591,10 @@ fn made_certificate(place: &Place, target: &Target, system: System) -> Result<()
 
 /// The models, each licence first (setup/fetch_models.py); the access token goes to it alone, by its file name.
 fn fetched_models(place: &Place, target: &Target, options: &Options) -> Result<(), Stopped> {
+    ran(&mut models_command(place, target, options), "the models")
+}
+
+fn models_command(place: &Place, target: &Target, options: &Options) -> Command {
     let mut command = Command::new(place.venv_python(target));
     command
         .arg("-I")
@@ -522,10 +610,13 @@ fn fetched_models(place: &Place, target: &Target, options: &Options) -> Result<(
     if options.without_question_judge {
         command.args(["--without", "question-judge"]);
     }
+    if options.with_animals {
+        command.args(["--with", "animals"]);
+    }
     if let Some(token_file) = &options.hf_token_file {
         command.arg("--hf-token-file").arg(token_file);
     }
-    ran(&mut command, "the models")
+    command
 }
 
 /// Test modules run at once in the self-test (setup.sh's SELF_TEST_WORKERS). In one process, with nothing shown,
@@ -564,6 +655,7 @@ fn model_checks(
     place: &Place,
     target: &Target,
     card_needed: bool,
+    with_animals: bool,
 ) -> Vec<(&'static str, Command, Option<usize>)> {
     let python = || {
         let mut command = Command::new(place.venv_python(target));
@@ -579,6 +671,9 @@ fn model_checks(
         .arg("--sources")
         .arg(&place.sources)
         .arg("--verify");
+    if with_animals {
+        verify.args(["--with", "animals"]);
+    }
     let mut smoke = python();
     smoke
         .arg(setup_script("smoke.py"))
@@ -622,7 +717,9 @@ fn self_test(
         println!("self-test: the Python tests FAILED (the whole log: .tools/self-test.log)");
     }
     if !options.skip_models {
-        for (what, mut command, last_lines) in model_checks(place, target, card_needed) {
+        for (what, mut command, last_lines) in
+            model_checks(place, target, card_needed, options.with_animals)
+        {
             match last_lines {
                 None => ran(&mut command, what)?,
                 Some(count) => {
@@ -670,6 +767,7 @@ fn every_step(repository: &Path, options: &Options) -> Result<(), Stopped> {
     let target =
         platform::target(system, processor).ok_or_else(|| stopped("no pins for this system"))?;
     let lock = platform::chosen_lock(target, options.lock.as_deref()).map_err(stopped)?;
+    let animal_lock = animals_wanted(options, target)?;
     let place = Place::new(repository, options.models.clone(), options.sources.clone());
     println!(
         "model-maker: setting up this PC (everything goes into {})",
@@ -729,8 +827,24 @@ fn every_step(repository: &Path, options: &Options) -> Result<(), Stopped> {
     step("python");
     let uv = installed_uv(&place, target, system)?;
     installed_python(&place, target, system, &uv)?;
-    installed_packages(&place, target, lock, &uv, options.wheels.as_deref())?;
+    installed_packages(
+        &place,
+        &place.venv_python(target),
+        lock,
+        &uv,
+        options.wheels.as_deref(),
+    )?;
     made_certificate(&place, target, system)?;
+    if let Some(animals) = animal_lock {
+        installed_animal_environment(
+            &place,
+            target,
+            system,
+            animals,
+            &uv,
+            options.wheels.as_deref(),
+        )?;
+    }
     step("tools");
     ready_simplify(&place, system)?;
     ready_judge(&place, target, options);
@@ -876,6 +990,105 @@ mod tests {
         assert!(place.venv_python(windows).ends_with("Scripts/python.exe"));
     }
 
+    #[test]
+    fn animals_are_refused_before_anything_changes_where_they_cannot_be_made() {
+        let linux = platform::target(System::Linux, platform::Processor::X86_64).unwrap();
+        let windows = platform::target(System::Windows, platform::Processor::X86_64).unwrap();
+        let mac = platform::target(System::MacOs, platform::Processor::Aarch64).unwrap();
+        let wanted = Options {
+            with_animals: true,
+            ..Options::default()
+        };
+        assert!(animals_wanted(&Options::default(), linux)
+            .unwrap()
+            .is_none());
+        assert_eq!(
+            animals_wanted(&wanted, linux).unwrap().unwrap().file,
+            "python/animal-painter.lock"
+        );
+        assert_eq!(
+            animals_wanted(&wanted, windows).unwrap().unwrap().file,
+            "python/locks/animal-painter-windows-x86_64-cuda128.lock"
+        );
+        assert!(animals_wanted(&wanted, mac)
+            .unwrap_err()
+            .0
+            .contains("Linux or Windows"));
+        let without_judge = Options {
+            with_animals: true,
+            without_question_judge: true,
+            ..Options::default()
+        };
+        assert!(animals_wanted(&without_judge, windows)
+            .unwrap_err()
+            .0
+            .contains("needs the question judge"));
+    }
+
+    #[test]
+    fn with_animals_the_painter_is_fetched_and_verified() {
+        let place = Place::new(Path::new("/r"), None, None);
+        let windows = platform::target(System::Windows, platform::Processor::X86_64).unwrap();
+        let words = |command: &Command| -> Vec<String> {
+            command
+                .get_args()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect()
+        };
+        let asked = Options {
+            with_animals: true,
+            ..Options::default()
+        };
+        let fetch = words(&models_command(&place, windows, &asked));
+        assert!(
+            fetch.windows(2).any(|w| w == ["--with", "animals"]),
+            "{fetch:?}"
+        );
+        let plain = words(&models_command(&place, windows, &Options::default()));
+        assert!(!plain.iter().any(|w| w == "animals"), "{plain:?}");
+        let checks = model_checks(&place, windows, true, true);
+        let verify = words(&checks[0].1);
+        assert!(verify.ends_with(&["--verify".into(), "--with".into(), "animals".into()]));
+        let verify = words(&model_checks(&place, windows, true, false)[0].1);
+        assert_eq!(verify.last().map(String::as_str), Some("--verify"));
+    }
+
+    #[test]
+    fn a_venv_on_the_checked_interpreter_is_known_through_links() {
+        let root = std::env::temp_dir().join(format!("mm-same-folder-{}", std::process::id()));
+        let checked = root.join("cpython-3.11.14");
+        std::fs::create_dir_all(checked.join("bin")).unwrap();
+        std::fs::create_dir_all(root.join("other")).unwrap();
+        let text = |path: &Path| Some(path.to_string_lossy().into_owned());
+        assert!(same_folder(text(&checked), &checked));
+        assert!(
+            same_folder(text(&checked.join("bin")), &checked),
+            "Linux's home is its bin/"
+        );
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&checked, root.join("cpython-3.11")).unwrap();
+            assert!(same_folder(text(&root.join("cpython-3.11")), &checked));
+        }
+        assert!(!same_folder(text(&root.join("other")), &checked));
+        assert!(!same_folder(None, &checked));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_venvs_home_is_read_from_its_config() {
+        let folder = std::env::temp_dir().join(format!("mm-venv-home-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(
+            folder.join("pyvenv.cfg"),
+            "home = /r/.tools/python/bin\ninclude-system-site-packages = false\n",
+        )
+        .unwrap();
+        assert_eq!(venv_home(&folder).as_deref(), Some("/r/.tools/python/bin"));
+        std::fs::remove_dir_all(&folder).unwrap();
+        assert_eq!(venv_home(&folder), None);
+    }
+
     /// Every Python step of setup.sh's `self_test` is one of the launcher's too, with the same flags and script.
     #[test]
     fn the_self_test_has_every_step_of_setup_sh() {
@@ -891,7 +1104,7 @@ mod tests {
             .unwrap();
         let place = Place::new(Path::new("/r"), None, None);
         let linux = platform::target(System::Linux, platform::Processor::X86_64).unwrap();
-        let mut ours: Vec<Vec<String>> = model_checks(&place, linux, true)
+        let mut ours: Vec<Vec<String>> = model_checks(&place, linux, true, false)
             .iter()
             .map(|(_, c, _)| {
                 c.get_args()

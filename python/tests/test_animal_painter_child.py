@@ -9,26 +9,18 @@ from unittest import mock
 
 import model_maker
 
-# Animals are made on Linux with an NVIDIA card only (device.animal_refusal refuses them elsewhere before any process
-# starts); the painter's process uses POSIX process groups and the child imports `resource`, so these tests run there.
-# Each test class is skipped elsewhere, so a run of this module alone still runs (and skips) its tests.
-LINUX = sys.platform.startswith("linux")
-ON_LINUX_ONLY = unittest.skipUnless(LINUX, "animals are made on Linux only (device.animal_refusal); this tests their "
-                                    "painter's process")
-if LINUX:
-    from model_maker import animal_painter_child as child
+from model_maker import animal_painter_child as child
 
 SETTINGS = json.load(open(os.path.join(os.path.dirname(model_maker.__file__), "animal_painter.json")))
 
 
 def request(**changes):
-    asked = {"format": 1, "weights": "/models/animal-painter", "settings": dict(SETTINGS),
+    asked = {"format": 1, "weights": os.path.abspath("/models/animal-painter"), "settings": dict(SETTINGS),
              "pictures": [{"words": "a cat", "seed": 488600, "file": "488600.png"}]}
     asked.update(changes)
     return asked
 
 
-@ON_LINUX_ONLY
 class TheRequest(unittest.TestCase):
     def test_a_good_request_passes(self):
         self.assertEqual(child.checked_request(request())["pictures"][0]["seed"], 488600)
@@ -58,7 +50,6 @@ class TheRequest(unittest.TestCase):
                 child.checked_request(asked)
 
 
-@ON_LINUX_ONLY
 class TheEnding(unittest.TestCase):
     def setUp(self):
         self.work = tempfile.mkdtemp()
@@ -83,7 +74,9 @@ class TheEnding(unittest.TestCase):
             child.written_whole(os.path.join(out, "488600.png"), lambda part: open(part, "wb").close())
             return {"format": 1, "pictures": []}
         self.assertEqual(self.run_child(painted), 0)
-        self.assertEqual(sorted(os.listdir(self.out)), ["488600.png", "result.json"])
+        self.assertEqual(sorted(os.listdir(self.out)), ["488600.png", child.PID_FILE, "result.json"])
+        with open(os.path.join(self.out, child.PID_FILE)) as file:
+            self.assertEqual(int(file.read()), os.getpid())
 
     def test_out_of_memory_and_other_failures_have_their_own_codes_and_no_result(self):
         class OutOfMemoryError(RuntimeError):
@@ -108,7 +101,13 @@ class TheEnding(unittest.TestCase):
         self.assertEqual(self.run_child(lambda asked, out: self.fail("painted")), child.BAD_REQUEST)
 
 
-@ON_LINUX_ONLY
+class ItsMemoryPeak(unittest.TestCase):
+    def test_its_peak_is_read_on_this_system(self):
+        peak = child.resident_peak_mb()
+        self.assertIsInstance(peak, int)
+        self.assertGreater(peak, 0)
+
+
 class ItsImports(unittest.TestCase):
     def test_it_never_imports_model_maker(self):
         source = open(child.__file__).read()

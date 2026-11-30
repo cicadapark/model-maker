@@ -51,7 +51,7 @@ class Recipe(unittest.TestCase):
     def test_the_constraints_are_the_measured_versions_with_the_targets_changes(self):
         for name, target in locks.TARGETS.items():
             pins = dict(line.split("==") for line in locks.constraints(target))
-            measured = locks.parsed(locks.read_lock(locks.MEASURED))
+            measured = locks.parsed(locks.measured_lock(target))
             for package, (version, _) in measured.items():
                 if package in target["torch"]:
                     self.assertNotIn(package, pins, f"{name}: {package} comes from its file, not a version")
@@ -59,6 +59,19 @@ class Recipe(unittest.TestCase):
                     self.assertEqual(pins[package], target["changes"][package][0])
                 else:
                     self.assertEqual(pins[package], version, f"{name}: {package}")
+
+    def test_the_animal_painters_lock_is_made_from_its_own_requirements_and_measured_lock(self):
+        target = locks.TARGETS["animal-painter-windows-x86_64-cuda128"]
+        wanted = locks.requirements(target)
+        self.assertTrue(any(line.startswith("diffusers==") for line in wanted))
+        self.assertFalse([line for line in wanted if line.startswith(("torchvision", "torch=="))])
+        main_torch = locks.TARGETS["windows-x86_64-cuda128"]["torch"]["torch"]
+        self.assertEqual(target["torch"]["torch"], main_torch, "the same PyTorch file as the main Windows lock")
+        self.assertTrue(next(line for line in wanted if line.startswith("torch @ ")).endswith(
+            f"/{main_torch[0]}#sha256={main_torch[1]}"))
+        pins = dict(line.split("==") for line in locks.constraints(target))
+        self.assertEqual(pins["diffusers"], "0.42.1")
+        self.assertNotIn("torch", pins)
 
     def test_the_requirements_name_each_pytorch_build_by_its_file_and_sum(self):
         target = locks.TARGETS["linux-x86_64-rocm71"]
@@ -88,9 +101,13 @@ class Recipe(unittest.TestCase):
         # which asks 0.46.1 or newer, and FLUX.1's text encoder refused to load in 4 bits.
         from model_maker import device
 
-        for name in locks.TARGETS:
+        for name, target in locks.TARGETS.items():
             locked = locks.parsed(locks.read_lock(name))
             with self.subTest(name):
+                if target.get("requirements"):
+                    # The animal painter's environment loads nothing in 4 bits: no bitsandbytes at all.
+                    self.assertNotIn("bitsandbytes", locked)
+                    continue
                 floor = device.bitsandbytes_floor(locked["transformers"][0])
                 if floor:
                     self.assertGreaterEqual(device.release_of(locked["bitsandbytes"][0]), device.release_of(floor),
@@ -241,11 +258,31 @@ class WheelFolder(unittest.TestCase):
         self.asked.append(url)
         return io.BytesIO(self.served[url])
 
-    def made(self):
+    def made(self, also=()):
         with mock.patch.object(locks, "read_lock", lambda name: self.lock), \
                 mock.patch.object(locks, "chosen_wheels", lambda name: (dict(self.chosen), [])), \
                 mock.patch.object(locks, "opened", self.opened):
-            return locks.wheels("windows-x86_64-cuda128", self.folder)
+            return locks.wheels("windows-x86_64-cuda128", self.folder, also)
+
+    def test_two_locks_fill_one_folder_and_neither_removes_the_others(self):
+        animal = b"the animal painter's wheel"
+        self.served["https://files/diffusers.whl"] = animal
+        main_lock, main_chosen = self.lock, dict(self.chosen)
+        animal_lock = (main_lock.split("scipy")[0] + f"diffusers==0.42.1 \\\n    --hash=sha256:"
+                       f"{hashlib.sha256(animal).hexdigest()}\n")
+        animal_chosen = {"numpy": main_chosen["numpy"],
+                         "diffusers": ("diffusers-0.42.1-py3-none-any.whl", "https://files/diffusers.whl")}
+        locks_by_name = {"windows-x86_64-cuda128": (main_lock, main_chosen),
+                         "animal-painter-windows-x86_64-cuda128": (animal_lock, animal_chosen)}
+        with mock.patch.object(locks, "read_lock", lambda name: locks_by_name[name][0]), \
+                mock.patch.object(locks, "chosen_wheels", lambda name: (dict(locks_by_name[name][1]), [])), \
+                mock.patch.object(locks, "opened", self.opened):
+            problems = locks.wheels("windows-x86_64-cuda128", self.folder, ["animal-painter-windows-x86_64-cuda128"])
+        self.assertEqual(problems, [])
+        self.assertEqual(sorted(os.listdir(self.folder)), sorted(
+            ["SHA256SUMS", "diffusers-0.42.1-py3-none-any.whl", "numpy-2.4.6-cp311-cp311-win_amd64.whl",
+             "scipy-1.17.1-cp311-cp311-win_amd64.whl", "torch-2.10.0+cu128-cp311-cp311-win_amd64.whl"]))
+        self.assertEqual(self.asked.count("https://files/numpy.whl"), 1, "a wheel both locks share is fetched once")
 
     def test_each_wheel_by_its_locked_sum_with_a_sums_file_pytorch_from_its_address_too(self):
         self.assertEqual(self.made(), [])

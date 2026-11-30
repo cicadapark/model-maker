@@ -333,6 +333,32 @@ impl std::fmt::Display for LockRefusal {
     }
 }
 
+/// The animal painter's own environment (.venv-animals, `setup --with-animals`): its hashed lock per system. Linux's is
+/// the measured one (python/animal-painter.lock, setup.sh's); Windows' is made from it by tools/ci/locks.py.
+pub const ANIMAL_LOCKS: &[Lock] = &[
+    Lock {
+        name: "animal-painter-linux-x86_64-cuda128",
+        file: "python/animal-painter.lock",
+        system: System::Linux,
+        processor: Processor::X86_64,
+        refused: None,
+    },
+    Lock {
+        name: "animal-painter-windows-x86_64-cuda128",
+        file: "python/locks/animal-painter-windows-x86_64-cuda128.lock",
+        system: System::Windows,
+        processor: Processor::X86_64,
+        refused: None,
+    },
+];
+
+/// The animal painter's lock for `target`, or None where animals are not made (macOS, Linux on Arm).
+pub fn animal_lock(target: &Target) -> Option<&'static Lock> {
+    ANIMAL_LOCKS
+        .iter()
+        .find(|l| l.system == target.system && l.processor == target.processor)
+}
+
 /// The lock to install: the one `--lock` names (only this system's, never a refused one), else the target's own.
 pub fn chosen_lock(target: &Target, asked: Option<&str>) -> Result<&'static Lock, LockRefusal> {
     let name = match asked {
@@ -509,9 +535,23 @@ mod tests {
     }
 
     #[test]
+    fn animal_locks_are_linuxs_and_windows_only() {
+        let lock_of = |system, processor| target(system, processor).and_then(animal_lock);
+        assert_eq!(
+            lock_of(System::Linux, Processor::X86_64).unwrap().file,
+            "python/animal-painter.lock"
+        );
+        assert_eq!(
+            lock_of(System::Windows, Processor::X86_64).unwrap().name,
+            "animal-painter-windows-x86_64-cuda128"
+        );
+        assert!(lock_of(System::MacOs, Processor::Aarch64).is_none());
+    }
+
+    #[test]
     fn lock_files_are_in_the_repository() {
         let repository = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        for lock in LOCKS {
+        for lock in LOCKS.iter().chain(ANIMAL_LOCKS) {
             assert!(repository.join(lock.file).is_file(), "{}", lock.file);
         }
     }

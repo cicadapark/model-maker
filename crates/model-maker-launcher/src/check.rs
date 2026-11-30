@@ -81,6 +81,8 @@ pub struct Facts {
     pub git: Option<String>,
     pub tesseract: Tesseract,
     pub judge_installed: bool,
+    /// The animal painter's environment and its model (`setup --with-animals`).
+    pub animals_installed: bool,
     /// Setup's own record (setup::DONE_FILE).
     pub setup_done: crate::setup::Done,
     pub simplify_found: bool,
@@ -145,6 +147,7 @@ pub fn rows(
     });
     rows.push(tesseract_row(&facts.tesseract, facts.system));
     rows.push(judge_row(facts.judge_installed));
+    rows.push(animals_row(facts.animals_installed));
     rows.push(setup_row(facts.setup_done));
     if let Some(target) = target {
         rows.push(ok("Platform", target.tier.name(), target.tier.words()));
@@ -459,6 +462,23 @@ fn judge_row(installed: bool) -> Row {
     }
 }
 
+/// Animals, optional and off by default (setup.sh's check_animals): not counted as missing.
+fn animals_row(installed: bool) -> Row {
+    if installed {
+        ok(
+            "animals",
+            "the animal painter and its environment",
+            "ok (a 16 GB card; 12 GB not claimed)",
+        )
+    } else {
+        ok(
+            "animals",
+            "not set up",
+            "optional: model-maker setup --with-animals (a 23 GB download, an 8 GB environment, a 16 GB card)",
+        )
+    }
+}
+
 /// How many needed things are missing.
 pub fn missing_count(rows: &[Row]) -> usize {
     rows.iter()
@@ -688,6 +708,15 @@ pub fn gather(repository: &Path, models: &Path) -> Facts {
             && judge_model
                 .join("mmproj-Qwen_Qwen3.5-9B-f16.gguf")
                 .is_file(),
+        animals_installed: target.is_some_and(|t| {
+            repository
+                .join(crate::setup::ANIMAL_ENVIRONMENT)
+                .join(t.venv_python)
+                .is_file()
+        }) && models
+            .join("ernie-image-turbo")
+            .join("model_index.json")
+            .is_file(),
         simplify_found: crate::tools::simplify_tool(
             repository,
             system,
@@ -748,6 +777,7 @@ mod tests {
                 english: true,
             },
             judge_installed: false,
+            animals_installed: false,
             setup_done: crate::setup::Done::No,
             simplify_found: false,
             cxx_runtime_missing: Vec::new(),
@@ -769,6 +799,31 @@ mod tests {
             long_paths: Some(false),
             repository_path_chars: 52,
             ..linux_pc()
+        }
+    }
+
+    #[test]
+    fn the_animals_row_is_never_missing_and_says_what_setup_sh_says() {
+        for installed in [false, true] {
+            let row = animals_row(installed);
+            assert!(matches!(row.verdict, Verdict::Ok(_)), "{installed}");
+        }
+        let setup =
+            std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../setup.sh"))
+                .unwrap();
+        for installed in [false, true] {
+            let row = animals_row(installed);
+            let Verdict::Ok(words) = &row.verdict else {
+                unreachable!()
+            };
+            let theirs = words.replace(
+                "model-maker setup --with-animals",
+                "./setup.sh --with-animals",
+            );
+            assert!(
+                setup.contains(&format!("row \"animals\" \"{}\" \"{theirs}\"", row.found)),
+                "setup.sh says the animals row otherwise: {theirs}"
+            );
         }
     }
 

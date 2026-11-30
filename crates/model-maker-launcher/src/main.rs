@@ -75,6 +75,10 @@ enum Step {
         /// The question judge too (the default).
         #[arg(long, conflicts_with = "without_question_judge")]
         with_question_judge: bool,
+        /// Animals too (off by default): the animal painter (a 23 GB download) and its own environment
+        /// (.venv-animals, 8 GB); it needs the question judge, which chooses each animal's picture (docs/animals.md).
+        #[arg(long, conflicts_with = "without_question_judge")]
+        with_animals: bool,
         /// For a PC without internet: the lock's wheels from this folder or http(s) address only, never the package
         /// index (`tools/ci/locks.py wheels` makes one). Without it, MODEL_MAKER_WHEELS is used when set.
         #[arg(long, value_name = "FOLDER_OR_URL")]
@@ -177,6 +181,7 @@ fn main() -> ExitCode {
             skip_models,
             skip_tests,
             without_question_judge,
+            with_animals,
             wheels,
             install_cxx_runtime,
             ..
@@ -187,6 +192,7 @@ fn main() -> ExitCode {
                 skip_models,
                 skip_tests,
                 without_question_judge,
+                with_animals,
                 lock: place.lock,
                 models: place.models,
                 sources: place.sources,

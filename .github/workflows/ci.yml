@@ -255,6 +255,16 @@ jobs:
       - name: Tiny-model smoke test (one object through every stage, tiny random models, on the processor)
         # Downloads only BiRefNet's code (checked by the registry's sums) and MV-Adapter's at the registry's commit.
         run: '"$PY" -I setup/tiny_smoke.py'
+      - name: "Windows: the animal painter's environment by `setup --with-animals`, its licences, two real starts"
+        # Linux's is installed and licence-checked in the licences job; macOS makes no animals. On Windows: the
+        # launcher installs .venv-animals from python/locks/animal-painter-windows-x86_64-cuda128.lock (every wheel's
+        # sum, then the licence check with its own Python), and the child starts through the parent's clean
+        # environment: its libraries import, and it exits 2 on a bad request.
+        if: runner.os == 'Windows'
+        run: |
+          target/debug/model-maker setup --lock "${{ matrix.lock }}" --with-animals --processor-only --skip-models --skip-tests --yes
+          "$PY" -I tools/ci/animal_child_check.py .
+          df -h .
 
   launcher:
     name: "${{ matrix.system }}: the launcher built, tested, its children's ends, the release archive"

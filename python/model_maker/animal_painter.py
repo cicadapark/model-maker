@@ -2,7 +2,7 @@
 
 Animals are painted by a second picture model that needs newer libraries than model-maker's own (python/
 animal-painter.lock), so it runs as a separate process (animal_painter_child.py) from the environment
-`./setup.sh --with-animals` makes (.venv-animals). This module starts it with a fixed argument list and a clean
+`./setup.sh --with-animals` (on Windows `model-maker.exe setup --with-animals`) makes (.venv-animals). This module starts it with a fixed argument list and a clean
 environment, gives it one request for every picture, waits for it within a time limit, trusts nothing it says it made
 until the sums are computed again here, and waits until it has left the graphics card. Any failure is a plain-words
 error for the animal jobs; never a picture from the object painter instead."""
@@ -11,11 +11,11 @@ import hashlib
 import json
 import os
 import shutil
-import signal
 import subprocess
 import tempfile
 import time
 
+from . import processes
 from .question_judge import _dies_with_parent
 
 SETTINGS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "animal_painter.json")
@@ -27,6 +27,9 @@ FREE_CARD_NEED_MB = 11_900
 START_SECONDS = 300
 SECONDS_A_PICTURE = 120
 CARD_FREE_SECONDS = 10
+# On Windows the painter (the venv redirector's child) ends a moment after what was started is stopped, and until then
+# its open files and working folder keep the work folder from being removed.
+REMOVE_SECONDS = 30
 BAD_REQUEST, OUT_OF_MEMORY = 2, 3
 
 
@@ -39,24 +42,51 @@ def settings():
         return json.load(file)
 
 
-def python_of(root):
+def set_up_command(windows=processes.WINDOWS):
+    """The command that sets animals up on this system."""
+    return "model-maker.exe setup --with-animals" if windows else "./setup.sh --with-animals"
+
+
+def python_of(root, windows=processes.WINDOWS):
     """The animal painter's environment's Python, or Failed when animals were not set up."""
-    python = os.path.join(root, ENVIRONMENT, "bin", "python")
-    if not os.path.isfile(python) or not os.access(python, os.X_OK):
-        raise Failed("Animals are not set up: run ./setup.sh --with-animals (it adds the animal painter, a 23 GB "
+    if windows:
+        python = os.path.join(root, ENVIRONMENT, "Scripts", "python.exe")
+        ready = os.path.isfile(python)
+    else:
+        python = os.path.join(root, ENVIRONMENT, "bin", "python")
+        ready = os.path.isfile(python) and os.access(python, os.X_OK)
+    if not ready:
+        raise Failed(f"Animals are not set up: run {set_up_command(windows)} (it adds the animal painter, a 23 GB "
                      "download, and its own environment).")
     return python
 
 
-def child_environment(work):
+def child_environment(work, windows=processes.WINDOWS, environ=None):
     """A new environment for the child, nothing inherited but the card it may use: offline, its caches in its own
-    folder, no Python variable that could change what it imports."""
-    environment = {"PATH": "/usr/bin:/bin", "HOME": work, "TMPDIR": work, "HF_HOME": os.path.join(work, "hf"),
-                   "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
-                   "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True", "LANG": "C.UTF-8",
+    folder, no Python variable that could change what it imports. On Windows also what Windows itself needs for a
+    program to start (SystemRoot, its System32 folder as PATH); PyTorch's expandable segments are Linux's only."""
+    environ = os.environ if environ is None else environ
+    environment = {"HF_HOME": os.path.join(work, "hf"), "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
                    "CUDA_DEVICE_ORDER": "PCI_BUS_ID"}
-    if os.environ.get("CUDA_VISIBLE_DEVICES") is not None:
-        environment["CUDA_VISIBLE_DEVICES"] = os.environ["CUDA_VISIBLE_DEVICES"]
+    if windows:
+        system_root = environ.get("SystemRoot") or environ.get("SYSTEMROOT") or r"C:\Windows"
+        system32 = os.path.join(system_root, "System32")
+        # Its own folder for every per-user place (NVIDIA's compute cache, expanduser); the system drive and the
+        # processor's name, which Python's platform module reads.
+        environment.update({"SystemRoot": system_root, "SystemDrive": os.path.splitdrive(system_root)[0] or "C:",
+                            "PATH": system32, "TEMP": work, "TMP": work, "USERPROFILE": work, "APPDATA": work,
+                            "LOCALAPPDATA": work,
+                            "PROCESSOR_ARCHITECTURE": environ.get("PROCESSOR_ARCHITECTURE") or "AMD64",
+                            # PyTorch's compiler cache names its folder by the user (getpass.getuser(), which on
+                            # Windows has no fallback without USERNAME): without both, importing torch._dynamo failed
+                            # once and then asserted "already registered" (the Windows card run, 30 Nov).
+                            "USERNAME": "model-maker",
+                            "TORCHINDUCTOR_CACHE_DIR": os.path.join(work, "torchinductor")})
+    else:
+        environment.update({"PATH": "/usr/bin:/bin", "HOME": work, "TMPDIR": work, "LANG": "C.UTF-8",
+                            "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True"})
+    if environ.get("CUDA_VISIBLE_DEVICES") is not None:
+        environment["CUDA_VISIBLE_DEVICES"] = environ["CUDA_VISIBLE_DEVICES"]
     return environment
 
 
@@ -99,9 +129,30 @@ def wait_card_free(pid, seconds=CARD_FREE_SECONDS, query=None, sleep=time.sleep)
     then this passes at once, which is harmless, as the child has already exited."""
     deadline = time.time() + seconds
     while on_card(pid, query):
-        if time.time() > deadline:
+        if time.time() >= deadline:  # >=: Windows' clock moves in steps of about 16 ms
             raise Failed("The animal painter ended but still holds the graphics card; run the same command again.")
         sleep(0.5)
+
+
+def child_pid(work, started):
+    """The painter's own process number as it wrote it (animal_painter_child.PID_FILE), else the process started: on
+    Windows the environment's python.exe is a redirector whose child is the painter, and only that one holds the
+    card."""
+    try:
+        with open(os.path.join(work, "child.pid")) as file:
+            return int(file.read().strip())
+    except (OSError, ValueError):
+        return started
+
+
+def removed(folder, seconds=REMOVE_SECONDS, sleep=time.sleep):
+    """`folder` removed, tried again until `seconds` have passed (see REMOVE_SECONDS); whether it is gone."""
+    deadline = time.time() + seconds
+    while True:
+        shutil.rmtree(folder, ignore_errors=True)
+        if not os.path.exists(folder) or time.time() >= deadline:
+            return not os.path.exists(folder)
+        sleep(0.25)
 
 
 def sha256_of(path):
@@ -119,20 +170,6 @@ def last_words(log):
         return lines[-1][:300] if lines else "nothing said"
     except OSError:
         return "no log"
-
-
-def stopped(process):
-    """The child's whole process group stopped (it is its own session)."""
-    for sent in (signal.SIGTERM, signal.SIGKILL):
-        try:
-            os.killpg(process.pid, sent)
-        except ProcessLookupError:
-            return
-        try:
-            process.wait(timeout=20)
-            return
-        except subprocess.TimeoutExpired:
-            continue
 
 
 def checked_pictures(work, asked, side):
@@ -191,23 +228,24 @@ def paint(pictures, weights, root, under, popen=subprocess.Popen, query=None, ch
         with open(log, "wb") as said:
             process = popen([python, "-I", "-B", child, "--request", request, "--out", work],
                             stdin=subprocess.DEVNULL, stdout=said, stderr=subprocess.STDOUT, cwd=work,
-                            env=child_environment(work), start_new_session=True, preexec_fn=_dies_with_parent)
+                            env=child_environment(work), **processes.start_options(_dies_with_parent))
+        processes.tie_to_this_process(process)
         try:
             code = process.wait(timeout=limit)
         except subprocess.TimeoutExpired:
-            stopped(process)
+            processes.stop(process)
             raise Failed(f"The animal painter did not finish in {limit} s; nothing was made.") from None
         except BaseException:
-            stopped(process)
+            processes.stop(process)
             raise
         if code == OUT_OF_MEMORY:
             raise Failed("The animal painter ran out of card memory. Close other programs using the card and run the "
                          "same command again.")
         if code != 0:
             raise Failed(f"The animal painter failed (exit {code}): {last_words(log)}")
-        wait_card_free(process.pid, query=query)
+        wait_card_free(child_pid(work, process.pid), query=query)
         made, result = checked_pictures(work, asked, painter_settings["side"])
         result["wall_seconds"] = round(time.time() - started, 1)
         return made, result
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        removed(work)

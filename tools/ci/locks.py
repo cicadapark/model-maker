@@ -10,9 +10,10 @@ why, each compiled by uv for its platform (`--python-platform`), so every one is
     python3 tools/ci/locks.py licences [NAME ...]   every bundled library of the wheels each lock installs, judged by
                                                     python/model_maker/check_licences.py's tables (nothing installed)
     python3 tools/ci/locks.py audit-view NAME       the lock as the vulnerability audit reads it (AUDITED_AS)
-    python3 tools/ci/locks.py wheels NAME FOLDER    the lock's wheels for its platform into FOLDER, each by its locked
-                                                    sum, with SHA256SUMS: for `model-maker setup --wheels` on a PC
-                                                    without internet
+    python3 tools/ci/locks.py wheels NAME FOLDER [NAME ...]
+                                                    the locks' wheels for their platform into FOLDER, each by its
+                                                    locked sum, with SHA256SUMS: for `model-maker setup --wheels` on a
+                                                    PC without internet (with animals: the animal painter's lock too)
 
 `uv` is taken from UV (else the PATH): setup.sh's pinned version. `check` and `licences` read the package index
 (pypi.org, and download.pytorch.org for the PyTorch builds named below) and exit 1 on any problem.
@@ -39,6 +40,10 @@ from model_maker import check_licences  # noqa: E402
 
 REQUIREMENTS = os.path.join(REPOSITORY, "python", "requirements.txt")
 MEASURED = "linux-x86_64-cuda128"
+# The animal painter's environment (.venv-animals): its own requirements and its measured lock (Linux, made by hand
+# with uv: its header says how); its locks for other systems are made here from those, as the main ones are.
+ANIMAL_REQUIREMENTS = os.path.join(REPOSITORY, "python", "animal-painter.txt")
+ANIMAL_MEASURED = "python/animal-painter.lock"
 PYTHON = "3.11"
 PYTORCH_FILES = "https://download.pytorch.org/whl"
 
@@ -63,6 +68,14 @@ TARGETS = {
                "torchvision": pytorch_file("cu128/torchvision-0.25.0%2Bcu128-cp311-cp311-win_amd64.whl",
                                            sha256="af00b4e0cdb3f490f4393e9a335b622fe1b92fd5afb181033256ccba03b9637c")},
         changes={"c2pa-python": ("0.39.0", "0.38.1 has no Windows wheel; 0.39.0 is the first that has one")}),
+    "animal-painter-windows-x86_64-cuda128": dict(
+        lock="python/locks/animal-painter-windows-x86_64-cuda128.lock", uv="x86_64-pc-windows-msvc", system="win32",
+        about="the animal painter (.venv-animals) on Windows x86_64 with an NVIDIA card (CUDA 12.8; PyPI's Windows "
+              "torch is the processor's build only)",
+        requirements=ANIMAL_REQUIREMENTS, measured=ANIMAL_MEASURED,
+        torch={"torch": pytorch_file("cu128/torch-2.10.0%2Bcu128-cp311-cp311-win_amd64.whl",
+                                     sha256="3523fda6e2cfab2b04ae09b1424681358e508bb3faa11ceb67004113d5e7acad")},
+        changes={}),
     "macos-arm64": dict(
         lock="python/locks/macos-arm64.lock", uv="aarch64-apple-darwin", macos="14.0", system="darwin",
         about="macOS 14 or newer on Apple Silicon (PyTorch's Metal build, from PyPI)",
@@ -116,6 +129,14 @@ def parsed(text):
 
 def read_lock(name):
     with open(os.path.join(REPOSITORY, TARGETS[name]["lock"])) as file:
+        return file.read()
+
+
+def measured_lock(target):
+    """The text of the measured lock whose versions `target` keeps: the main one, or the animal painter's."""
+    if not target.get("measured"):
+        return read_lock(MEASURED)
+    with open(os.path.join(REPOSITORY, target["measured"])) as file:
         return file.read()
 
 
@@ -185,18 +206,19 @@ def files_of(name, pinned, hashes):
 
 def constraints(target):
     """The measured lock's versions, with the target's changes; its PyTorch builds left to their files."""
-    pins = {name: version for name, (version, _) in parsed(read_lock(MEASURED)).items()}
+    pins = {name: version for name, (version, _) in parsed(measured_lock(target)).items()}
     pins.update({normalized(name): version for name, (version, _) in target["changes"].items()})
     return [f"{name}=={version}" for name, version in sorted(pins.items()) if name not in target["torch"]]
 
 
 def requirements(target):
-    """requirements.txt for the target: torch and torchvision from their PyTorch files where it names them, and
-    torchvision (BiRefNet's backbone) everywhere, at the measured lock's version if requirements.txt leaves it out."""
-    with open(REQUIREMENTS) as file:
+    """requirements.txt for the target (the animal painter's: animal-painter.txt): torch and torchvision from their
+    PyTorch files where it names them, and for the main environment torchvision (BiRefNet's backbone) everywhere, at
+    the measured lock's version if requirements.txt leaves it out."""
+    with open(target.get("requirements", REQUIREMENTS)) as file:
         lines = [line.split("#")[0].strip() for line in file]
     wanted = [line for line in lines if line]
-    if not any(normalized(re.split(r"[=<>!~ ;@]", line, maxsplit=1)[0]) == "torchvision" for line in wanted):
+    if "requirements" not in target and not any(normalized(re.split(r"[=<>!~ ;@]", line, maxsplit=1)[0]) == "torchvision" for line in wanted):
         wanted.append(f"torchvision=={parsed(read_lock(MEASURED))['torchvision'][0]}")
     torch_files = target["torch"]
     chosen = []
@@ -242,11 +264,14 @@ def header(name):
     target = TARGETS[name]
     platform = f"--python-platform {target['uv']}" + (
         f" with MACOSX_DEPLOYMENT_TARGET={target['macos']}" if target.get("macos") else "")
+    measured = target.get("measured", "python/requirements.lock")
+    source = ("python/animal-painter.txt" if target.get("requirements") else
+              "python/requirements.txt with torchvision")
     text = [f"model-maker's Python environment for {target['about']}: every package pinned with the sha256 of each "
-            f"of its wheels, Python {PYTHON}. Not measured: python/requirements.lock is the measured lock, and this "
+            f"of its wheels, Python {PYTHON}. Not measured: {measured} is the measured lock, and this "
             f"one has its versions except where said below.",
-            f"Made by `python3 tools/ci/locks.py make {name}`: uv pip compile of python/requirements.txt with "
-            f"torchvision, {platform}, --only-binary :all:, --generate-hashes, the measured lock's versions as "
+            f"Made by `python3 tools/ci/locks.py make {name}`: uv pip compile of {source}, "
+            f"{platform}, --only-binary :all:, --generate-hashes, the measured lock's versions as "
             f"constraints. CI checks that this is what the same command makes today "
             f"(`locks.py check`) and reads its wheels' licences (`locks.py licences`)."]
     if target["torch"]:
@@ -493,34 +518,39 @@ def downloaded(url, path):
     os.replace(part, path)
 
 
-def wheels(name, folder):
+def wheels(name, folder, also=()):
     """The wheel `name`'s platform installs for each locked package, into `folder`, each checked against the lock's
     sums (one already there with a right sum is kept, not fetched again), and `folder`/SHA256SUMS; other wheels in it
-    are removed. `setup --wheels` hands the folder (or its address) to uv as --find-links with --no-index, and pins a
-    package the lock names by its address (PyTorch's builds) by its version there, so it too comes from the folder
-    (uv takes an address pin from its address or its own cache only: offline, with the cache gone, it refused one
-    already installed; tried 28 Nov 2026). The problems, as `check` gives them."""
-    chosen, problems = chosen_wheels(name)
-    locked = parsed(read_lock(name))
+    are removed. `also`: more locks whose wheels go into the same folder (the animal painter's: `setup --with-animals
+    --wheels` reads both locks from one folder). `setup --wheels` hands the folder (or its address) to uv as
+    --find-links with --no-index, and pins a package the lock names by its address (PyTorch's builds) by its version
+    there, so it too comes from the folder (uv takes an address pin from its address or its own cache only: offline,
+    with the cache gone, it refused one already installed; tried 28 Nov 2026). The problems, as `check` gives them."""
     os.makedirs(folder, exist_ok=True)
-    kept = {}
-    for package, (file_name, url) in sorted(chosen.items()):
-        pinned, sums = locked[package]
-        path = os.path.join(folder, file_name)
-        if not (os.path.isfile(path) and sha256_of(path) in sums):
-            downloaded(url, path)
-            if sha256_of(path) not in sums:
-                os.remove(path)
-                problems.append(f"{name}: {package} {pinned}: {file_name} came with a sum the lock does not hold")
+    kept, problems = {}, []
+    for each in (name, *also):
+        chosen, missing = chosen_wheels(each)
+        problems += missing
+        locked = parsed(read_lock(each))
+        for package, (file_name, url) in sorted(chosen.items()):
+            if file_name in kept:
                 continue
-        kept[file_name] = sha256_of(path)
+            pinned, sums = locked[package]
+            path = os.path.join(folder, file_name)
+            if not (os.path.isfile(path) and sha256_of(path) in sums):
+                downloaded(url, path)
+                if sha256_of(path) not in sums:
+                    os.remove(path)
+                    problems.append(f"{each}: {package} {pinned}: {file_name} came with a sum the lock does not hold")
+                    continue
+            kept[file_name] = sha256_of(path)
+        print(f"{each}: {len(chosen)} wheels in {folder}, each by its locked sum")
     for stale in sorted(set(os.listdir(folder)) - set(kept) - {WHEELS_SUMS}):
         if stale.endswith((".whl", ".part")):
             os.remove(os.path.join(folder, stale))
-            print(f"removed {stale} (not this lock's)")
+            print(f"removed {stale} (not these locks')")
     with open(os.path.join(folder, WHEELS_SUMS), "w") as file:
         file.writelines(f"{sha}  {file_name}\n" for file_name, sha in sorted(kept.items()))
-    print(f"{name}: {len(kept)} wheels in {folder}, each by its locked sum")
     return problems
 
 
@@ -529,10 +559,10 @@ def main(argv):
         print(__doc__)
         return 2
     if argv[0] == "wheels":
-        if len(argv) != 3 or argv[1] not in TARGETS:
-            print(f"usage: locks.py wheels NAME FOLDER (NAME one of {list(TARGETS)})")
+        if len(argv) < 3 or argv[1] not in TARGETS or any(n not in TARGETS for n in argv[3:]):
+            print(f"usage: locks.py wheels NAME FOLDER [NAME ...] (each NAME one of {list(TARGETS)})")
             return 2
-        problems = wheels(argv[1], argv[2])
+        problems = wheels(argv[1], argv[2], argv[3:])
         for problem in problems:
             print(problem)
         print(f"{len(problems)} problems")
