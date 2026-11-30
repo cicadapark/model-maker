@@ -6,6 +6,11 @@ on:
   # The platform jobs (the launcher, the three systems, the parity check) run on pull requests, on main and by hand,
   # not on every push to every branch: they take 20 to 35 minutes and, in a private repository, are billed.
   workflow_dispatch:
+  # macOS (30 Nov 2026): GitHub had no macOS arm64 runner for hours ("not acquired ... after multiple attempts"), so
+  # its jobs were cancelled unrun and held every pull request red. Until that is fixed, macOS runs once a day (on main)
+  # and by hand only, not on pull requests or pushes: MACOS_WHEN below.
+  schedule:
+    - cron: "30 4 * * *"
 
 permissions:
   contents: read
@@ -206,16 +211,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - system: Linux x86_64
-            os: ubuntu-latest
-            lock: linux-x86_64-cpu
-          - system: Windows x86_64
-            os: windows-latest
-            lock: windows-x86_64-cuda128
-          - system: macOS arm64
-            os: macos-latest
-            lock: macos-arm64
+        # macOS only on the daily run and by hand (the note at `schedule` above).
+        include: ${{ fromJSON(format('[{0}{1}]',
+          '{"system":"Linux x86_64","os":"ubuntu-latest","lock":"linux-x86_64-cpu"},{"system":"Windows x86_64","os":"windows-latest","lock":"windows-x86_64-cuda128"}',
+          (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && ',{"system":"macOS arm64","os":"macos-latest","lock":"macos-arm64"}' || '')) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:
@@ -272,16 +271,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - system: linux-x86_64
-            os: ubuntu-latest
-          - system: windows-x86_64
-            os: windows-latest
-            # The C runtime linked in: no Visual C++ redistributable needed for the launcher itself. Only this MSVC
-            # build is released.
-            rustflags: -C target-feature=+crt-static
-          - system: macos-arm64
-            os: macos-latest
+        # The C runtime linked in on Windows: no Visual C++ redistributable needed for the launcher itself. Only this
+        # MSVC build is released. macOS only on the daily run and by hand (the note at `schedule` above).
+        include: ${{ fromJSON(format('[{0}{1}]',
+          '{"system":"linux-x86_64","os":"ubuntu-latest"},{"system":"windows-x86_64","os":"windows-latest","rustflags":"-C target-feature=+crt-static"}',
+          (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && ',{"system":"macos-arm64","os":"macos-latest"}' || '')) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     # Builds and runs third-party code (build scripts, cargo-about, the tests): read-only, it signs nothing. The
