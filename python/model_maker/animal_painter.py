@@ -81,6 +81,9 @@ def child_environment(work, windows=processes.WINDOWS, environ=None):
                             # Windows has no fallback without USERNAME): without both, importing torch._dynamo failed
                             # once and then asserted "already registered" (the Windows card run, 30 Nov).
                             "USERNAME": "model-maker",
+                            # With the reserve cap in the child (WINDOWS_RESERVE_MIB, F-290): the allocator frees its
+                            # cache early, before the cap is reached (expandable segments are Linux's only).
+                            "PYTORCH_CUDA_ALLOC_CONF": "garbage_collection_threshold:0.8",
                             "TORCHINDUCTOR_CACHE_DIR": os.path.join(work, "torchinductor")})
     else:
         environment.update({"PATH": "/usr/bin:/bin", "HOME": work, "TMPDIR": work, "LANG": "C.UTF-8",
