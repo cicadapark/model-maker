@@ -372,6 +372,33 @@ class NoTripoSGCode(unittest.TestCase):
             self.assertTrue(part["url"].startswith("https://huggingface.co/VAST-AI/TripoSG/resolve/"), part["url"])
             self.assertTrue(part["url"].endswith((".safetensors", ".json")), part["url"])
 
+    def test_a_part_fetched_on_request_is_left_out_unless_asked_for(self):
+        entries = [{"id": "flux"}, {"id": "judge", "optional": "question-judge"},
+                   {"id": "painter", "optional": "animals", "on_request": True}]
+        ids = lambda chosen: [m["id"] for m in chosen]
+        self.assertEqual(ids(self.fetch.chosen(entries, None, [], [])), ["flux", "judge"])
+        self.assertEqual(ids(self.fetch.chosen(entries, None, [], ["animals"])), ["flux", "judge", "painter"])
+        self.assertEqual(ids(self.fetch.chosen(entries, None, ["question-judge"], ["animals"])), ["flux", "painter"])
+        self.assertEqual(ids(self.fetch.chosen(entries, ["painter"], [], [])), [])
+
+    def test_the_animal_painter_is_fetched_only_with_animals_and_holds_no_code(self):
+        entry = registry.models()["ernie-image-turbo"]
+        self.assertEqual((entry["optional"], entry["on_request"]), ("animals", True))
+        self.assertEqual(entry["licence"], "Apache-2.0")
+        self.assertNotIn("source", entry)
+        self.assertNotIn("ernie-image-turbo", [m["id"] for m in self.fetch.chosen(registry.models().values(), None,
+                                                                                   [], [])])
+        names = []
+        for part in entry["parts"]:
+            self.assertTrue(part["url"].startswith(
+                "https://huggingface.co/baidu/ERNIE-Image-Turbo/resolve/bc68c81e2a1730a394d5fc9fae70713dee940140/"),
+                part["url"])
+            self.assertTrue(part["url"].endswith((".safetensors", ".json", "LICENSE")), part["url"])
+            names.append(part["url"].rsplit("/resolve/", 1)[1].split("/", 1)[1])
+        self.assertIn("LICENSE", names)
+        # The prompt enhancer (a second language model) is neither fetched nor used.
+        self.assertFalse([n for n in names if n.startswith(("pe/", "pe_tokenizer/"))])
+
     def test_code_an_older_setup_fetched_is_removed(self):
         sources = os.path.join(self.work, "sources")
         old = os.path.join(sources, "triposg", "triposg", "models")

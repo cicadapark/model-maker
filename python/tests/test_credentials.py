@@ -495,3 +495,45 @@ class MissingPackages(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ThePainterNamed(unittest.TestCase):
+    """An animal's pictures name the animal painter; an object's lists are exactly as they were."""
+
+    def test_an_objects_lists_are_unchanged(self):
+        for relative, expected in (("pictures/123.png", credentials.PICTURE_MODELS),
+                                   ("pictures/123-mask.png", credentials.CUT_OUT_MODELS),
+                                   ("picture.png", credentials.PICTURE_MODELS), ("views/view-1.png", credentials.OBJECT_MODELS),
+                                   ("report/picture-cut.png", credentials.CUT_OUT_MODELS),
+                                   ("report/bare.png", credentials.SHAPE_MODELS)):
+            self.assertEqual(credentials.job_picture_kind(relative)[1], tuple(expected), relative)
+        self.assertEqual(credentials.painted_by(credentials.OBJECT_MODELS), tuple(credentials.OBJECT_MODELS))
+        self.assertEqual(credentials.painter_of({}), "flux1-schnell")
+        self.assertEqual(credentials.painter_of({"picture": {"seed": 1}}), "flux1-schnell")
+
+    def test_a_record_naming_a_painter_model_maker_does_not_have_is_refused(self):
+        for named in ("some-other-model", "flux1-schnell ", 7):
+            with self.assertRaises(ValueError, msg=named):
+                credentials.painter_of({"picture": {"painter": named}})
+
+    def test_an_animals_lists_name_the_animal_painter_and_never_the_object_painter(self):
+        painter = credentials.painter_of({"picture": {"painter": "ernie-image-turbo"}})
+        for relative in ("pictures/123.png", "pictures/123-mask.png", "picture.png", "views/view-1.png",
+                         "report/turntable.png", "report/bare.png"):
+            models = credentials.job_picture_kind(relative, painter)[1]
+            self.assertIn("ernie-image-turbo", models, relative)
+            self.assertNotIn("flux1-schnell", models, relative)
+        self.assertEqual(credentials.job_picture_kind("views/touch-up-1-mask.png", painter), (credentials.ALGORITHMIC, ()))
+
+    def test_a_job_folder_is_read_for_its_painter(self):
+        import json
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as folder:
+            os.makedirs(os.path.join(folder, "views"))
+            open(os.path.join(folder, "picture.png"), "wb").close()
+            open(os.path.join(folder, "views", "view-0.png"), "wb").close()
+            self.assertEqual({kind[1][0] for kind in credentials.job_pictures(folder).values()}, {"flux1-schnell"})
+            with open(os.path.join(folder, "job.json"), "w") as file:
+                json.dump({"picture": {"painter": "ernie-image-turbo"}}, file)
+            self.assertEqual({kind[1][0] for kind in credentials.job_pictures(folder).values()}, {"ernie-image-turbo"})

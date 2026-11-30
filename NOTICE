@@ -40,6 +40,10 @@ shown. Each object's sidecar says which models made it.
     https://huggingface.co/Qwen/Qwen3.5-9B        finished object whether it is the thing named)
     https://huggingface.co/bartowski/Qwen_Qwen3.5-9B-GGUF (its Q4_K_M weights and vision part)
     Its licence's text is the Apache License 2.0, the same as this product's (LICENSE).
+  ERNIE-Image-Turbo (Baidu)                     Apache-2.0 (optional: animals; fetched only when asked for)
+    https://huggingface.co/baidu/ERNIE-Image-Turbo
+    Its folder holds its text encoder, Ministral 3 3B (Mistral AI), and its image decoder, FLUX.2 [klein]
+    4B's (Black Forest Labs), both under Apache-2.0. Its licence's text is kept with its download.
 
 Code written after other projects' designs
 ------------------------------------------

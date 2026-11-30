@@ -26,7 +26,7 @@ from .kept import Kept
 
 MODEL_FOLDERS = {"flux1-schnell": "flux1-schnell", "birefnet": "birefnet", "triposg": "triposg",
                  "mv-adapter": "mv-adapter", "sdxl-base-1.0": "sdxl-base-1.0", "sdxl-vae": "sdxl-vae-fp16-fix",
-                 "siglip2-so400m": "siglip2-so400m-patch14-384"}
+                 "siglip2-so400m": "siglip2-so400m-patch14-384", "ernie-image-turbo": "ernie-image-turbo"}
 MODELS_USED = list(credentials.OBJECT_MODELS)
 # SigLIP 2: whether each try shows the thing asked for (subject_judge), and for a thing with a lid, cover or doors,
 # whether they are shut or open as asked (state_judge). A thing with a lid, cover or doors is not made without it; the
@@ -129,6 +129,14 @@ class Job:
             subject.symmetric = (subject.symmetric or ("across" if subject.is_weapon else "mirror")) if symmetric \
                 else ""
             subject.why["symmetric"] = f"{'checked' if symmetric else 'not checked'}: set by --symmetric"
+        # An object the tables do not list, with the animal version switched on: its size asked of the language
+        # model, once, here (facts.py); kept in the record, so the job made again never asks.
+        from . import facts as asked_facts
+
+        facts = asked_facts.for_new_job(subject, size_m, settings)
+        if facts is not None:
+            subject.size_m = facts["size_m"]
+            subject.why["size"] = f"{facts['size_m']:g} m: {facts['size_from']}"
         # The prompt as asked (cleaned): for a pair the subject holds the words for one ("a boot"), the job keeps
         # "a pair of boots" (its name, the folder's check, the judge's reading).
         asked = words.cleaned(prompt)
@@ -136,6 +144,8 @@ class Job:
                        "size_m": float(size_m or subject.size_m), "seconds": {}, "status": "started",
                        "made_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                        "options": {"size_m": size_m, "stands": stands, "symmetric": symmetric}}
+        if facts is not None:
+            self.record["facts"] = facts
         if settings is not None:
             self.record["settings"] = ledger.settings_of(settings)
         os.makedirs(folder, exist_ok=True)
@@ -300,10 +310,23 @@ def loading(todo, stage, settings, report, keep_going, load):
 
 
 def pictures_stage(jobs, settings, report=print, kept=None, keep_going=False):
+    from . import animal_pictures
+
     todo = [j for j in jobs if not j.has("picture.png")]
     if not todo:
         return
     needs_card("pictures")
+    # An animal's pictures are the animal painter's, chosen by the question judge (animal_pictures); the objects'
+    # first, as they always were, then the animals'.
+    animals = [j for j in todo if animal_pictures.is_animal(j)]
+    todo = [j for j in todo if not animal_pictures.is_animal(j)]
+    if todo:
+        object_pictures(todo, settings, report, kept, keep_going)
+    if animals:
+        animal_pictures.stage(animals, settings, report, (kept or Kept()).counting(), keep_going)
+
+
+def object_pictures(todo, settings, report, kept, keep_going):
     # A cold run's models are this stage's alone; a warm process's are kept between jobs (see kept).
     models = (kept or Kept()).counting()
 
@@ -519,7 +542,7 @@ def paint_job(job, settings, painter, report, inpainter=None):
         cloud, touched, sources = touch_up.touched_up(
             inpainter, shape["corners"].astype(np.float64), shape["triangles"], colours, cloud,
             words.paint_prompt(job.subject), seed=PAINT_SEED, most=settings.touch_up_views, report=report,
-            views_out=job.path("views"))
+            views_out=job.path("views"), models=job_models(job))
         touched["strength"] = settings.touch_up_strength
         job.record["paint"]["touch_up"] = touched
     job.timed("paint", time.time() - started - getattr(inpainter, "load_seconds", 0.0))
@@ -531,6 +554,12 @@ def paint_job(job, settings, painter, report, inpainter=None):
         # view's point out where another view painted the place more squarely (view_agreement).
         cloud_view=np.concatenate([views["view_of"], np.full(len(sources) - len(views["view_of"]), -1, np.int8)]),
         view_directions=views["directions"]))
+
+
+def job_models(job):
+    """The models that made a job's object, its pictures' painter the one its record names (an animal's: the animal
+    painter; an object's: the list as it always was)."""
+    return credentials.painted_by(credentials.OBJECT_MODELS, credentials.painter_of(job.record))
 
 
 def painted_views(job, painter, shape, rgb, mask, settings, report):
@@ -549,7 +578,7 @@ def painted_views(job, painter, shape, rgb, mask, settings, report):
         seed = PAINT_SEED + settings.attempt * (view_agreement.MOST_REPAINTS + 1) + repaint
         found = paint.painted(painter, shape["corners"], shape["triangles"], rgb, mask, words.paint_prompt(job.subject),
                               seed=seed, views_out=job.path("views", f"seed-{seed}"), report=report,
-                              steps=settings.paint_steps, with_views=True, turn=turn)
+                              steps=settings.paint_steps, with_views=True, turn=turn, models=job_models(job))
         agreement = view_agreement.measured(*found[2], found[3]["view_of"])
         tries.append({"seed": seed, **agreement})
         made.append(found)
@@ -808,7 +837,8 @@ def finished(job, settings, report=print):
     job.record["status"] = "passes every check" if all(c["passed"] for c in every) else \
         "fails: " + "; ".join(c["name"] for c in every if not c["passed"])
     judged_by_siglip = chosen.get("state_judged") or chosen.get("subject_judged")
-    models_used = registry.used_record(MODELS_USED + ([STATE_MODEL] if judged_by_siglip else []))
+    models_used = registry.used_record(list(credentials.painted_by(MODELS_USED, credentials.painter_of(job.record)))
+                                       + ([STATE_MODEL] if judged_by_siglip else []))
     slug = job["slug"]
     provenance = {
         "made_by": "model-maker", "version": repository_version(), "made_at": job["made_at"],
@@ -840,6 +870,8 @@ def finished(job, settings, report=print):
         "lettering": job.record["lettering"],
         # Whether the finished object was asked if it is the thing named, and its answer (question_judge.py).
         "question_judge": job.record["question_judge"],
+        # An unlisted object's facts asked of the language model, and what of them was used (facts.py).
+        **({"facts": job.record["facts"]} if "facts" in job.record else {}),
         "measures": json.loads(json.dumps(measures, default=float)),
     }
     pictures = {"picture.png": (pages.thumbnail(picture, 360), "the picture it was made from"),
@@ -872,7 +904,7 @@ def finished(job, settings, report=print):
                                           f"painted view {k}")
     # Every picture of the job with its content credentials: the report's written signed, any made before model-maker
     # signed its pictures signed now (their pixels as they are); the sidecar and the report say what holds.
-    pages.pictures_written(job.path("report"), pictures, signed=True)
+    pages.pictures_written(job.path("report"), pictures, signed=True, painter=credentials.painter_of(job.record))
     marking = credentials.marked_pictures(credentials.job_pictures(job.folder), job.folder)
     provenance["content_credentials"] = marking
     written(job.path(f"{slug}.provenance.json"), lambda path: _json_to(path, provenance))
@@ -888,7 +920,7 @@ def finished(job, settings, report=print):
                                               "generator": {"name": credentials.GENERATOR,
                                                             "version": provenance["version"]}},
                          texture_signed=lambda texture: credentials.signed_bytes(
-                             texture, "image/png", credentials.TRAINED, credentials.OBJECT_MODELS))
+                             texture, "image/png", credentials.TRAINED, job_models(job)))
     written(job.path(f"{slug}.glb"), lambda path: _bytes_to(path, data))
     pages.written(job.path("report"), job.record, grouped, measures, pictures, models_used, marking,
                   pictures_done=True)

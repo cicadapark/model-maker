@@ -704,6 +704,8 @@ class Order:
     version: str = None
     status: str = None
     notes: list = dataclasses.field(default_factory=list)
+    # The language model's answer for an unlisted thing, as the job kept it (facts.py): used again, never asked.
+    facts: dict = None
 
 
 def order_of(report):
@@ -744,7 +746,17 @@ def order_of(report):
         seeds = {"picture": (record.get("picture") or {}).get("seed"), "shape": (record.get("shape") or {}).get("seed")}
     version = report.sidecar.get("version") or (report.about or {}).get("code_version")
     status = report.sidecar.get("status") or record.get("status")
-    return Order(prompt, size_m, stands, symmetric, settings, seeds, version, status, notes)
+    kept_facts = record.get("facts") or {}
+    answer = kept_facts.get("answer") if isinstance(kept_facts, dict) else None
+    order_facts = None
+    if answer is not None:
+        from . import facts
+
+        if facts.well_formed(answer) and isinstance(kept_facts.get("asked"), str):
+            order_facts = {kept_facts["asked"]: answer}
+        else:
+            notes.append("the job's language-model facts are not well formed: not used")
+    return Order(prompt, size_m, stands, symmetric, settings, seeds, version, status, notes, order_facts)
 
 
 # --- comparing a remake with its report ------------------------------------------------------------------------------

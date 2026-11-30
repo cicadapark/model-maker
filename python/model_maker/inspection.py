@@ -51,6 +51,8 @@ def shape_checks(subject, picture_mask, corners, triangles, laid=None, picture=N
         share, mirror_turn, offset, far = O.mirror_measure(corners, triangles)
         measures["mirror"] = {"share": share, "turn_deg": mirror_turn, "offset_m": offset, "far_share": far}
         checks.append(O.mirror_check(share, mirror_turn, far))
+    # An animal gets no body plan's checks: `animal_checks` is not called here, so none of them can refuse a make; it
+    # stays as code only, until its limits are set on data they were not tuned on.
     if subject.is_weapon or subject.handled:
         weapon, weapon_checks = W.measured(corners, triangles, subject)
         measures["weapon"] = weapon

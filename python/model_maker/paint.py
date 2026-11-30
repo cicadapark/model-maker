@@ -381,7 +381,7 @@ def spread(colours, known, triangles, rounds=SPREAD_ROUNDS):
 
 
 def painted(painter, corners, triangles, picture_rgb, mask, text, seed=0, views_out=None, report=print, steps=STEPS,
-            with_views=False, turn=None):
+            with_views=False, turn=None, models=None):
     """The shape's colours from six views painted to fit it: (each corner's colour 0-1, which corners a view saw, the
     colour cloud (points, normals, colours) in the shape's frame); with `with_views`, a fourth: {"view_of": each cloud
     point's view (0-5), "directions": each view's direction towards its camera in the shape's frame (6 x 3)}. `turn`
@@ -405,7 +405,8 @@ def painted(painter, corners, triangles, picture_rgb, mask, text, seed=0, views_
         from . import credentials
 
         for k, image in enumerate(views):
-            credentials.save_picture(image, os.path.join(views_out, f"view-{k}.png"), credentials.OBJECT_MODELS)
+            credentials.save_picture(image, os.path.join(views_out, f"view-{k}.png"),
+                                     credentials.OBJECT_MODELS if models is None else models)
     total = np.zeros((len(points), 3))
     weights = np.zeros(len(points))
     cloud = []

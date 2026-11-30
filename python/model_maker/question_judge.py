@@ -172,8 +172,9 @@ class Judge:
     """The server started once for a stage of a batch, asked for each job, stopped when the stage ends (also on an
     error: use it as a context manager)."""
 
-    def __init__(self, where, threads=THREADS):
-        self.where, self.threads = where, threads
+    def __init__(self, where, threads=THREADS, vision=True):
+        # vision=False: the model alone, for questions in words only (facts.py), as the facts trial asked them.
+        self.where, self.threads, self.vision = where, threads, vision
         self.port, self.process, self.log, self.restarts, self.sums = None, None, None, 0, None
 
     def __enter__(self):
@@ -185,10 +186,11 @@ class Judge:
         # Its own words, in a file made for it alone (never one a name could point elsewhere); removed when it stops.
         descriptor, self.log = tempfile.mkstemp(prefix="model-maker-llama-", suffix=".log")
         with os.fdopen(descriptor, "wb") as log:
+            seeing = ["--mmproj", self.where.vision, "--no-mmproj-offload"] if self.vision else []
             self.process = subprocess.Popen(
-                [self.where.server, "-m", self.where.model, "--mmproj", self.where.vision, "-ngl", "0",
-                 "--no-mmproj-offload", "-t", str(self.threads), "-c", str(CONTEXT), "-np", "1", "--cache-ram",
-                 "0", "--host", "127.0.0.1", "--port", str(self.port), "--jinja"],
+                [self.where.server, "-m", self.where.model, *seeing[:2], "-ngl", "0", *seeing[2:],
+                 "-t", str(self.threads), "-c", str(CONTEXT), "-np", "1", "--cache-ram", "0", "--host",
+                 "127.0.0.1", "--port", str(self.port), "--jinja"],
                 stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=server_environment(self.where),
                 **processes.start_options(_dies_with_parent))
         processes.tie_to_this_process(self.process)

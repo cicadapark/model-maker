@@ -1,0 +1,101 @@
+# Animals
+
+The animal version of model-maker makes one real animal from a prompt, in one neutral pose, at its true size: "a
+tabby cat", "a hen", "a salmon", "a corn snake", "a ladybird". It is not switched on yet: until it is, a prompt that
+asks for an animal is answered "Animals come in a later release" and nothing is made.
+
+## What the version makes, and what it does not yet
+
+| | In this version | Not yet (answered by name) |
+|---|---|---|
+| Groups | four-legged animals, painted by the animal painter (its own model and environment: `./setup.sh --with-animals`) and chosen by the question judge: four pictures, the highest "yes" kept if it reaches 0.90, else "The painter does not seem to know this animal well enough; nothing was made." | birds, fish, snakes and lizards, insects and spiders: read in their group and answered by its name ("Birds come later; this version makes four-legged animals."): birds and fish failed their count with the object painter (19 Nov 2026) and wait for their own count with the animal painter; frogs, turtles, bats, whales and dolphins, crabs, snails, worms, octopus and other kinds: "... come later" |
+| Pose | one neutral pose for each group, chosen so a skeleton can be fitted to it later (the table below): limbs apart, nothing crossed, wings folded or flat, tail free | a pose the words ask for ("a sleeping cat", "a flying eagle", "a coiled snake"): "poses come later; try 'a cat'" |
+| Size | the animal's true size, from a table of names (its body length or its height, the larger); a name not in the table gets its group's size: four-legged 1.0 m, bird 0.3 m, fish 0.4 m, snake 1.0 m, lizard 0.3 m, insect or spider 0.03 m | size words ("a huge dog") beyond what they do for objects |
+| The `.glb` | one painted mesh at true size, its lowest point on the ground, its head toward the front; its extras say the group and the body plan found (the number of legs, where the feet touch the ground, the body's long axis), for the walking version | no skeleton, no skinning, no animation: the walking version adds them to this same mesh |
+| Others | fantasy creatures, riders and people are characters, as now (a later release); "a statue of a horse" and "a toy horse" are objects, as now | several animals; an animal with a thing ("a dog with a ball") |
+
+### Why a second painter, and why the judge chooses
+
+The object painter paints animals badly: on 20 fresh names it made a usable picture of 1, against 7 to 9 for four
+other open picture models; no model knew the rarest names. Of those we took ERNIE-Image-Turbo (Apache-2.0). On a
+12 GB card with nothing else on it, four animals were made with no out-of-memory, but the card's use reached 11,871
+MiB of 12,288, above our 11,776 limit, so 12 GB is not claimed for animals; they are measured to pass on 16 GB. In a
+batch with objects and animals on a 12 GB card, the objects are made and each animal is refused in plain words (the
+card has about 11,200 MiB free after the objects' pictures, the painter needs 11,900): make animals in their own
+batch there. It needs newer libraries than the pipeline's, so it runs as its own process from its own environment, and the
+object pipeline is unchanged (an object's pictures, seeds and content credentials are as before; tests say so).
+
+Its pictures are not all right either: the wrong kind of animal (a bee for a wasp, kudu horns on an eland) is kept
+as readily as the right one by every later check, because the shape and the paint follow the picture faithfully.
+So the question judge chooses at a stricter limit than an object's note: four pictures, the highest "yes" at 0.90 or
+more. On 12 fresh four-legged names that kept 8 right, 1 wrong (a cat with two tails: the judge cannot count tails)
+and refused 3, one of them wrongly. Rarer species are refused more often, or are wrong.
+
+## Heads
+
+A four-legged animal must be made with its head straight, in line with its body: a head turned even slightly toward
+the camera is made turned in 3D, and a turned head breaks walking and every other animation. The picture's words
+decide this more than anything after them, so the four-legged words ask for an exact side profile, the head in
+profile too, the camera level with the back.
+
+Measured on 22 Nov 2026, two blind judges looking at each made shape from above and head-on, four tries a name:
+
+| Animals | Exact side view | Earlier words | Show-stance words |
+|---|---|---|---|
+| 8 tuning animals | 69 % straight and good | | 44 % |
+| 8 fresh animals | 66 % | 16 % | 12 % |
+| 8 more fresh animals | 44 % | | |
+
+The side view helps most, but some animals keep turning their heads, so a head check after the shape is still
+needed; a check by asking a model about a head-on render was tried and was not precise enough (82 % against a bar of
+85 %), so it is not used.
+
+## The capability set
+
+These 20 prompts are how the version is judged. **They were fixed before any work on the animal version began**:
+the set was written down and committed first, and every change made for animals came after it. None of them is
+among the 20 prompts of the first look at animals, which are the set the work is tuned on.
+
+The set is development data: it is made at most three times (once on the code as it was before the work, once in
+the middle, once at the end), and every result is counted.
+
+| Group | Prompts | Neutral pose | "Works" also needs |
+|---|---|---|---|
+| Four-legged | a tabby cat; a labrador dog; a black and white cow; a red deer stag | standing square, head forward | 4 whole legs, each reaching the ground, the body clear of it; one head, one tail, 2 ears; the stag 2 antlers |
+| Birds | a hen; a pigeon; a budgerigar; a grey heron | standing, wings folded | 2 legs with their feet on the ground, the body clear of it; 2 wings as shapes on the body, one beak, a tail |
+| Fish | a salmon; a clownfish; a perch; a blue shark | upright as it swims, straight | upright (back fin up), no ground under it, no legs; the tail fin, the back fin and the paired side fins there, thin but not paper; a mouth and 2 eyes |
+| Snakes and lizards | a corn snake; an adder; a bearded dragon; a green iguana | a snake on its belly in an open S, head low; a lizard with its belly low, 4 feet down, tail on the ground | a snake: one unbroken body, no legs, no coil, no hood; a lizard: 4 legs with their feet on the ground, the right way up |
+| Insects and spiders | a ladybird; a grasshopper; a tarantula; a dragonfly | on its legs, the right way up; wing cases shut; clear wings out flat | 6 legs (a spider 8), each joined to the body and reaching the ground; 2 antennae for an insect; a dragonfly 4 wings |
+
+Some prompts are in the set because they are hard: "a bearded dragon" must be read as a lizard, not as a fantasy
+creature; "a dragonfly" as an insect; the heron's and the stag's thin parts, and the tarantula's 8 legs.
+
+### The rules every animal must meet
+
+Each animal is judged on pictures of it from 8 sides, from above and from below, and turned round in the studio at
+true size ("turned" here: turned round to be seen from every side; nothing is animated). All of these must hold:
+
+- it is that animal, to both judges;
+- it is the right way up, resting as its pose says;
+- the counts in the table are right, counted from every side and from below;
+- no part floats, and no part that should reach the body or the ground ends in the air;
+- no second head, no extra limbs, no limbs fused together (two legs fused into one slab is a miss);
+- its left and right sides are alike;
+- no slab, shadow or piece of ground is part of it;
+- the paint follows the body: the eyes where the eyes are, both sides painted, the belly painted;
+- its size is within a factor of 1.5 of the size in the table.
+
+### How each prompt is counted
+
+- **Works**: it was made, and every rule above holds.
+- **Passes while wrong**: it was made, and any rule above does not hold.
+- **Refused**: model-maker would not make it. That is not working, but it is not wrong either.
+
+### The bar
+
+On each card (the 16 GB card and the 12 GB card): **at least 10 of the 20 work, at most 2 pass while wrong**, and
+nothing that worked for objects before breaks: the regression set whole, the same 10 fixed prompts as the last
+objects version, every object whose name holds an animal's name ("a dog bowl", "a bird cage", "a statue of a horse")
+still made as an object.
+
+If the final count is under the bar on either card, the version is not released, and the set is not made again.

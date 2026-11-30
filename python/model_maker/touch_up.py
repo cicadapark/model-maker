@@ -502,7 +502,7 @@ def worst_view(fit):
 
 
 def touched_up(inpaint, corners, triangles, colours, cloud, text, seed=0, most=MOST_VIEWS, report=print,
-               views_out=None, judge=True):
+               views_out=None, judge=True, models=None):
     """The colour cloud with the places the views missed painted from views chosen to see them: (cloud, record,
     where each point came from: 0 the six views, k + 1 touch-up view k). `inpaint(picture, mask, text, seed)` paints
     the masked pixels of a picture and returns it. With `judge`, each view's fill is judged against the six views'
@@ -538,7 +538,8 @@ def touched_up(inpaint, corners, triangles, colours, cloud, text, seed=0, most=M
             from . import credentials
 
             credentials.save_picture(Image.fromarray((painted * 255).round().astype(np.uint8)),
-                                     f"{views_out}/touch-up-{k}.png", credentials.OBJECT_MODELS)
+                                     f"{views_out}/touch-up-{k}.png",
+                                     credentials.OBJECT_MODELS if models is None else models)
             # Where our own code asked the inpainter to paint: no model made it, and its credentials say so.
             credentials.save_picture(Image.fromarray(mask.astype(np.uint8) * 255), f"{views_out}/touch-up-{k}-mask.png",
                                      (), credentials.ALGORITHMIC)

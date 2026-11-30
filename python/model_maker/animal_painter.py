@@ -1,0 +1,213 @@
+"""The animal painter, from model-maker's side: its own process in its own environment, asked for pictures, checked.
+
+Animals are painted by a second picture model that needs newer libraries than model-maker's own (python/
+animal-painter.lock), so it runs as a separate process (animal_painter_child.py) from the environment
+`./setup.sh --with-animals` makes (.venv-animals). This module starts it with a fixed argument list and a clean
+environment, gives it one request for every picture, waits for it within a time limit, trusts nothing it says it made
+until the sums are computed again here, and waits until it has left the graphics card. Any failure is a plain-words
+error for the animal jobs; never a picture from the object painter instead."""
+
+import hashlib
+import json
+import os
+import shutil
+import signal
+import subprocess
+import tempfile
+import time
+
+from .question_judge import _dies_with_parent
+
+SETTINGS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "animal_painter.json")
+CHILD_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "animal_painter_child.py")
+ENVIRONMENT = ".venv-animals"
+# The free card memory an animal's pictures need, in MiB as nvidia-smi reports it: the painter's process held 11,862
+# MiB on a 12 GB card for its whole painting (test b, four animals; its own count 11,502 MB reserved), rounded up.
+FREE_CARD_NEED_MB = 11_900
+START_SECONDS = 300
+SECONDS_A_PICTURE = 120
+CARD_FREE_SECONDS = 10
+BAD_REQUEST, OUT_OF_MEMORY = 2, 3
+
+
+class Failed(Exception):
+    """The animal painter could not paint; the words are for the user."""
+
+
+def settings():
+    with open(SETTINGS_FILE) as file:
+        return json.load(file)
+
+
+def python_of(root):
+    """The animal painter's environment's Python, or Failed when animals were not set up."""
+    python = os.path.join(root, ENVIRONMENT, "bin", "python")
+    if not os.path.isfile(python) or not os.access(python, os.X_OK):
+        raise Failed("Animals are not set up: run ./setup.sh --with-animals (it adds the animal painter, a 23 GB "
+                     "download, and its own environment).")
+    return python
+
+
+def child_environment(work):
+    """A new environment for the child, nothing inherited but the card it may use: offline, its caches in its own
+    folder, no Python variable that could change what it imports."""
+    environment = {"PATH": "/usr/bin:/bin", "HOME": work, "TMPDIR": work, "HF_HOME": os.path.join(work, "hf"),
+                   "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
+                   "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True", "LANG": "C.UTF-8",
+                   "CUDA_DEVICE_ORDER": "PCI_BUS_ID"}
+    if os.environ.get("CUDA_VISIBLE_DEVICES") is not None:
+        environment["CUDA_VISIBLE_DEVICES"] = os.environ["CUDA_VISIBLE_DEVICES"]
+    return environment
+
+
+def free_card_mb(query=None):
+    """The free memory of the card the child will use, in MB (nvidia-smi), or None when it cannot be read."""
+    command = ["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"]
+    try:
+        found = (query or subprocess.run)(command, capture_output=True, text=True, timeout=20)
+        values = [int(line.strip()) for line in found.stdout.splitlines() if line.strip()]
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    if not values:
+        return None
+    # The child counts cards in nvidia-smi's order (CUDA_DEVICE_ORDER=PCI_BUS_ID); a card named otherwise (a UUID) is
+    # not checked here.
+    visible = os.environ.get("CUDA_VISIBLE_DEVICES", "").split(",")[0].strip()
+    if not visible:
+        return values[0]
+    return values[int(visible)] if visible.isdigit() and int(visible) < len(values) else None
+
+
+def room_on_card(free_mb, need_mb=FREE_CARD_NEED_MB):
+    if free_mb is not None and free_mb < need_mb:
+        raise Failed(f"An animal needs {need_mb:,} MiB of free card memory; {free_mb:,} MiB is free. "
+                     "Close other programs using the card and run the same command again.")
+
+
+def on_card(pid, query=None):
+    """Whether the process holds memory on a graphics card (nvidia-smi's compute processes)."""
+    command = ["nvidia-smi", "--query-compute-apps=pid", "--format=csv,noheader,nounits"]
+    try:
+        found = (query or subprocess.run)(command, capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return str(pid) in {line.strip() for line in found.stdout.splitlines()}
+
+
+def wait_card_free(pid, seconds=CARD_FREE_SECONDS, query=None, sleep=time.sleep):
+    """Wait until the ended child no longer holds the card. Inside a container nvidia-smi may not list its processes:
+    then this passes at once, which is harmless, as the child has already exited."""
+    deadline = time.time() + seconds
+    while on_card(pid, query):
+        if time.time() > deadline:
+            raise Failed("The animal painter ended but still holds the graphics card; run the same command again.")
+        sleep(0.5)
+
+
+def sha256_of(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as file:
+        for block in iter(lambda: file.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def last_words(log):
+    try:
+        with open(log, errors="replace") as file:
+            lines = [line.strip() for line in file if line.strip()]
+        return lines[-1][:300] if lines else "nothing said"
+    except OSError:
+        return "no log"
+
+
+def stopped(process):
+    """The child's whole process group stopped (it is its own session)."""
+    for sent in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.killpg(process.pid, sent)
+        except ProcessLookupError:
+            return
+        try:
+            process.wait(timeout=20)
+            return
+        except subprocess.TimeoutExpired:
+            continue
+
+
+def checked_pictures(work, asked, side):
+    """The pictures the child says it made, each checked here: present, its sum as computed here, a side x side RGB
+    picture. Returns [(asked picture, loaded picture)] in the asked order, and the child's result."""
+    from PIL import Image
+
+    path = os.path.join(work, "result.json")
+    try:
+        with open(path) as file:
+            result = json.load(file)
+        reported = {p["file"]: p for p in result["pictures"]}
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise Failed(f"The animal painter's result could not be read ({type(error).__name__}).") from error
+    made = []
+    for picture in asked:
+        file = os.path.join(work, picture["file"])
+        said = reported.get(picture["file"])
+        if said is None or not os.path.isfile(file):
+            raise Failed(f"The animal painter did not make the picture for seed {picture['seed']}.")
+        if sha256_of(file) != said.get("sha256"):
+            raise Failed(f"The animal painter's picture for seed {picture['seed']} is not the one it reported.")
+        try:
+            with Image.open(file, formats=("PNG",)) as opened:
+                loaded = opened.convert("RGB") if opened.mode != "RGB" else opened.copy()
+        except OSError as error:
+            raise Failed(f"The animal painter's picture for seed {picture['seed']} cannot be read.") from error
+        if loaded.size != (side, side):
+            raise Failed(f"The animal painter's picture for seed {picture['seed']} is {loaded.size[0]} x "
+                         f"{loaded.size[1]}, not {side} x {side}.")
+        made.append((picture, loaded))
+    return made, result
+
+
+def paint(pictures, weights, root, under, popen=subprocess.Popen, query=None, child=CHILD_FILE):
+    """The animal painter's pictures for `pictures` ([{"words", "seed"}]), painted in one run of its process from
+    the weights folder `weights` (already checked against the registry). `root`: model-maker's folder (its
+    environment's Python); `under`: the folder the child's own work folder is made in, removed in every ending.
+    Returns ([(picture, PIL picture)], the child's measures)."""
+    python = python_of(root)
+    painter_settings = settings()
+    room_on_card(free_card_mb(query))
+    # Absolute: the child runs in this folder, so a relative path given here would point nowhere from inside it.
+    work = os.path.abspath(tempfile.mkdtemp(prefix="animal-painter-", dir=under))
+    os.chmod(work, 0o700)
+    try:
+        asked = [{"words": p["words"], "seed": int(p["seed"]), "file": f"picture-{k:03d}.png"}
+                 for k, p in enumerate(pictures)]
+        request = os.path.join(work, "request.json")
+        with open(request, "w") as file:
+            json.dump({"format": 1, "weights": os.path.abspath(weights), "settings": painter_settings,
+                       "pictures": asked}, file)
+        log = os.path.join(work, "painter.log")
+        limit = START_SECONDS + SECONDS_A_PICTURE * len(asked)
+        started = time.time()
+        with open(log, "wb") as said:
+            process = popen([python, "-I", "-B", child, "--request", request, "--out", work],
+                            stdin=subprocess.DEVNULL, stdout=said, stderr=subprocess.STDOUT, cwd=work,
+                            env=child_environment(work), start_new_session=True, preexec_fn=_dies_with_parent)
+        try:
+            code = process.wait(timeout=limit)
+        except subprocess.TimeoutExpired:
+            stopped(process)
+            raise Failed(f"The animal painter did not finish in {limit} s; nothing was made.") from None
+        except BaseException:
+            stopped(process)
+            raise
+        if code == OUT_OF_MEMORY:
+            raise Failed("The animal painter ran out of card memory. Close other programs using the card and run the "
+                         "same command again.")
+        if code != 0:
+            raise Failed(f"The animal painter failed (exit {code}): {last_words(log)}")
+        wait_card_free(process.pid, query=query)
+        made, result = checked_pictures(work, asked, painter_settings["side"])
+        result["wall_seconds"] = round(time.time() - started, 1)
+        return made, result
+    finally:
+        shutil.rmtree(work, ignore_errors=True)

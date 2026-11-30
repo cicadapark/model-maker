@@ -481,6 +481,14 @@ def accepted_record(models_dir):
         return path, {}
 
 
+def chosen(entries, only, without, with_):
+    """The registry entries this run fetches or checks: `only` (ids) if given; never an optional part left out by
+    `without`; an `on_request` part (a large download only some users need) only when its `optional` name is in
+    `with_`."""
+    return [m for m in entries if (not only or m["id"] in only) and m.get("optional") not in without
+            and (not m.get("on_request") or m.get("optional") in with_)]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--models", default=os.environ.get("MODEL_MAKER_MODELS", os.path.join(REPOSITORY, "models")))
@@ -493,11 +501,13 @@ def main():
     parser.add_argument("--verify", action="store_true", help="only check the files there against the sums")
     parser.add_argument("--without", nargs="*", default=[],
                         help="leave out these optional parts (registry `optional`; question-judge)")
+    parser.add_argument("--with", dest="with_", nargs="*", default=[],
+                        help="also fetch these parts that are fetched only when asked for (registry `on_request`; "
+                             "animals)")
     options = parser.parse_args()
     options.models, options.sources = os.path.abspath(options.models), os.path.abspath(options.sources)
 
-    entries = [m for m in models() if (not options.only or m["id"] in options.only)
-               and m.get("optional") not in options.without]
+    entries = chosen(models(), options.only, options.without, options.with_)
     os.makedirs(options.models, exist_ok=True)
     os.makedirs(options.sources, exist_ok=True)
     verified = Verified(options.models)

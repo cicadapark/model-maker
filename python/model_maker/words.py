@@ -159,9 +159,10 @@ NOT_YET = {
 # Words that make "bow" or "staff" not a weapon (a bow tie, a ship's bow).
 NOT_WEAPON = ("bow tie", "ship", "violin", "cello", "rainbow", "elbow", "bowl")
 
-# Things that stand on their own base, with their usual largest size in metres.
+# Things that stand on their own base, with their usual largest size in metres. A bench is a seat for several, about
+# 1.5 m long (0.5 m till 18 Nov 2026: the facts trial F0 pointed at it, a ruling fixed it from common knowledge).
 STANDING = {
-    "chair": 0.95, "armchair": 1.0, "throne": 1.5, "stool": 0.5, "bench": 0.5, "table": 0.75, "desk": 0.8,
+    "chair": 0.95, "armchair": 1.0, "throne": 1.5, "stool": 0.5, "bench": 1.5, "table": 0.75, "desk": 0.8,
     "barrel": 0.9, "keg": 0.5, "cask": 0.7, "crate": 0.6, "chest": 0.8, "trunk": 0.8, "box": 0.4, "cabinet": 1.6,
     "wardrobe": 1.9, "bookshelf": 1.8, "shelf": 1.5, "bed": 2.0, "bed frame": 2.0, "jug": 0.3, "jar": 0.25, "pot": 0.3, "vase": 0.4,
     "urn": 0.5, "bottle": 0.3, "flask": 0.2, "mug": 0.12, "cup": 0.1, "goblet": 0.2, "tankard": 0.18, "bowl": 0.2,
@@ -333,6 +334,23 @@ UNKNOWN_THING = "object"
 # for a knight", "a horse and a statue of a knight") leaves an animal an animal.
 ANIMALS_LATER = ("Animals come in a later release; this one makes 3-D objects. "
                  "For a statue or a carving of one, say so: \"a stone statue of a horse\".")
+# The groups this version makes; an animal of another of the five groups is read in its group and answered by name,
+# nothing made. Four-legged animals only, painted by the animal painter and chosen by the question judge
+# (animal_pictures): on fresh names it kept 8 of 12 right and 1 wrong (21 Nov 2026). Birds and fish failed their count
+# with the object painter (19 Nov 2026) and are not measured with the animal painter: they wait for their own count
+# (docs/animals.md, "What the version makes").
+GROUPS_MADE = ("four-legged",)
+# Each group's name in an answer.
+GROUP_NAMES = {"four-legged": "Four-legged animals", "bird": "Birds", "fish": "Fish",
+               "snake-or-lizard": "Snakes and lizards", "insect-or-spider": "Insects and spiders"}
+# The animal version's answers, when it is switched on (ANIMALS_SWITCH).
+ANIMAL_KINDS_LATER = "{kinds} come later; this version makes four-legged animals."
+ANIMAL_POSES_LATER = ("Poses come later; this version makes each animal in one plain pose, standing or resting. "
+                      "Try \"{one}\".")
+ANIMAL_NOT_NAMED = "Say which animal: \"a sheep\", \"a wolf\"."
+SEVERAL_ANIMALS = "model-maker makes one animal at a time. Try one: \"{one}\"."
+ANIMAL_WITH_THING = ("An animal with a thing comes later; ask for the animal alone, \"{one}\", and for the thing on its "
+                     "own.")
 CHARACTERS_LATER = ("People and fantasy creatures come after the animals; this one makes 3-D objects. "
                     "For a statue or a carving of one, say so: \"a stone statue of a dragon\".")
 # People and fantasy creatures: after the animals.
@@ -345,19 +363,104 @@ CHARACTER_WORDS = (
     "griffin", "unicorn", "demon", "angel", "ghost", "zombie", "skeleton", "vampire", "werewolf", "mermaid", "fairy",
     "golem", "robot", "monster", "creature", "beast", "cowboy", "cowgirl", "jockey", "horseman", "horsemen",
 )
-# Real animals: a later release.
+# The animal version (docs/animals.md): the animals known by name, each with its group, body plan, true size and
+# neutral pose, and the kinds that come later (animal_words.json). Until the version is switched on, every animal is
+# answered ANIMALS_LATER as before; the switch is the environment variable ANIMALS_SWITCH, for trials.
+ANIMALS_SWITCH = "MODEL_MAKER_ANIMALS"
+# The five groups, each with its body plans, and each body plan's neutral pose (read from animal_words.json).
+GROUPS, ANIMAL_POSES = {}, {}
+ANIMAL_WORDS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "animal_words.json")
+
+
+def _animal_table():
+    with open(ANIMAL_WORDS_FILE, encoding="utf-8") as file:
+        table = json.load(file)
+    GROUPS.update(table["groups"])
+    ANIMAL_POSES.update(table["poses"])
+    group_of_plan = {plan: group for group, plans in table["groups"].items() for plan in plans}
+    animals = {name: {"plan": entry[0], "group": group_of_plan[entry[0]], "size_m": float(entry[1]),
+                      "pose": entry[2] if len(entry) > 2 else table["poses"][entry[0]]}
+               for name, entry in table["animals"].items()}
+    later = {name: kinds for kinds, names in table["later"].items() for name in names}
+    return animals, later
+
+
+ANIMALS, ANIMALS_LATER_BY_NAME = _animal_table()
+# Real animals: a later release (the words before the animal version's table, then the table's names).
 ANIMAL_WORDS = (
     "animal", "wolf", "wolves", "dog", "puppy", "cat", "kitten", "horse", "pony", "cow", "bull", "pig", "sheep",
     "goat", "deer", "stag", "bear", "fox", "rabbit", "lion", "tiger", "elephant", "monkey", "ape", "bird", "eagle",
     "owl", "raven", "crow", "chicken", "rooster", "fish", "shark", "whale", "dolphin", "snake", "serpent", "lizard",
     "frog", "toad", "turtle", "spider", "scorpion", "insect", "beetle", "rat", "squirrel", "boar",
 )
+# Words for animals of no one kind, answered "say which animal" (ANIMAL_NOT_NAMED) as "an animal" is.
+ANIMALS_OF_NO_KIND = ("mammal", "rodent", "reptile", "amphibian", "bovine", "feline", "cattle", "livestock",
+                      "poultry", "critter", "pet")
+ANIMAL_WORDS = ANIMAL_WORDS + ANIMALS_OF_NO_KIND
+# Plurals not made by adding s, each read as its animal (and so as several of it).
+ANIMAL_PLURALS = {"wolves": "wolf", "geese": "goose", "oxen": "ox"}
+ANIMAL_WORDS = ANIMAL_WORDS + tuple(sorted(({*ANIMALS, *ANIMALS_LATER_BY_NAME, *ANIMAL_PLURALS} - set(ANIMAL_WORDS))))
+# Names that are also things, left out of the table alone so the thing is made: asked for alone, "a bat" (a baseball
+# bat), "a crane" (a machine), "a mouse" (a computer's), "a seal" (of wax), "a kite" (a toy; "a red kite" too), "a bass"
+# (a guitar or a drum), "a ray" (of light) and "a pike" (the weapon, WEAPON_KINDS) are objects: of two readings, the
+# object is preferred (the animals plan of 18 Nov 2026, A1). The animal is asked for by a longer name in the table ("a
+# fruit bat", "a common crane", "a field mouse", "a grey seal", "a sea bass", "a stingray", "a northern pike").
+ANIMAL_OR_THING = ("bat", "crane", "mouse", "seal", "kite", "bass", "ray", "pike", "rook", "cardinal", "ram", "skate",
+                   "sole", "kiwi", "mustang", "boxer")
+# An unknown one-word name ending in a word of a group is an animal of that group, made at the group's size (the
+# animals plan of 18 Nov 2026, section 1: "unknown noun: the group's default"): "a lyrebird", "a sawfly", "a wolfhound",
+# "a milksnake"; a worm comes later. The part before the ending is at least three letters ("a chopper", "a shopper" are
+# things), the word is no thing model-maker knows, and the words of ANIMAL_ENDING_EXCEPTIONS are not animals.
+ANIMAL_NAME_ENDINGS = (("fish", "fish"), ("bird", "bird"), ("fowl", "bird"), ("finch", "bird"), ("lark", "bird"),
+                       ("hawk", "bird"), ("gull", "bird"), ("wren", "bird"), ("thrush", "bird"), ("dove", "bird"),
+                       ("pigeon", "bird"), ("heron", "bird"), ("eagle", "bird"), ("beak", "bird"),
+                       ("hound", "four-legged"), ("mouse", "four-legged"), ("hog", "four-legged"),
+                       ("goat", "four-legged"), ("horse", "four-legged"), ("wolf", "four-legged"),
+                       ("fox", "four-legged"), ("fly", "insect"), ("bug", "insect"), ("hopper", "insect"),
+                       ("moth", "insect"), ("wasp", "insect"), ("snake", "snake"), ("worm", "Worms and caterpillars"))
+ANIMAL_ENDING_EXCEPTIONS = ("selfish", "oafish", "wolfish", "dwarfish", "standoffish", "firebird", "thunderbird",
+                            "jailbird", "humbug", "clodhopper", "behemoth", "bookworm", "tomahawk", "mohawk",
+                            "quahog", "sawhorse", "clotheshorse", "hobbyhorse", "werewolf", "outfox")
+LEAST_ENDING_PREFIX = 3
+# Each body plan's size for an animal known only by its name's ending (the animals plan, section 1).
+PLAN_DEFAULT_SIZES_M = {"four-legged": 1.0, "bird": 0.3, "fish": 0.4, "snake": 1.0, "lizard": 0.3, "insect": 0.03,
+                        "spider": 0.03}
+# Animal names that are a thing in some places: "fly" after "fishing", "dry", "wet" or "trout", or before "fishing"
+# (a fishing fly, a fly fishing reel); "perch" after another creature's name (a parrot perch, a bird perch). A perch
+# alone is the fish (it is one of the capability set's prompts); a fly alone the insect: no thing model-maker knows is
+# called so.
+THING_SENSES = {"fly": {"after": ("fishing", "dry", "wet", "trout"), "before": ("fishing",)},
+                "perch": {"after_a_creature": True}}
+# Words before an animal's name that make it a likeness of one, an object: "a stone lion", "a rubber duck", "a wooden
+# horse", "a glass swan". Of the two readings ("a wooden horse" may be a horse made of wood or a toy), the object is
+# preferred (the animals plan, A1). Not "wood": before an animal's name it names a kind ("a wood duck", "a wood ibis",
+# "a wood pigeon"); "a wooden duck" is the likeness. Not a colour: "a golden eagle", "a silver fox" are animals. A word
+# joined to the next ("a stone-grey horse") describes its colour.
+ANIMAL_LIKENESS_WORDS = ("stone", "wooden", "bronze", "brass", "porcelain", "ceramic", "clay", "glass",
+                         "marble", "plastic", "rubber", "plush", "metal", "iron", "steel", "tin", "pewter", "cast",
+                         "crystal", "jade", "ivory", "origami", "paper", "cardboard", "lego", "china", "granite",
+                         "terracotta", "wax", "felt", "knitted", "crocheted", "carousel", "inflatable", "balloon",
+                         "chocolate", "gingerbread", "concrete", "cuddly")
+# Participles after a creature's name that make it what something else is like, the next word the thing: "a bee shaped
+# brooch", "a dog headed cane", whatever the thing is ("a cat shaped lamp" is read so already, a lamp being known).
+LIKE_PARTICIPLES = ("shaped", "themed", "patterned", "styled", "inspired", "headed", "printed", "topped", "embossed",
+                    "decorated")
+# Colours joined by "and" are one description ("a black and white cow"), not two things asked for.
+COLOURS = ("black", "white", "grey", "gray", "brown", "red", "orange", "yellow", "green", "blue", "purple", "pink",
+           "golden", "gold", "silver", "tan", "ginger", "cream", "spotted", "striped", "dark", "light")
+COLOUR_PAIR = re.compile(rf"\b({'|'.join(COLOURS)}) (and|&) ({'|'.join(COLOURS)})\b")
 # Every living thing model-maker does not make yet: the head noun is looked for among these.
 CREATURE_WORDS = CHARACTER_WORDS + ANIMAL_WORDS
 # Words before an animal's name that make it a fantasy creature, after the animals: "a zombie dog", "a skeleton
 # horse", "a ghost cat", "a robot dog" (but "a giant spider" and "a guard dog" are animals).
 UNNATURAL_WORDS = ("zombie", "skeleton", "skeletal", "ghost", "ghostly", "spectral", "undead", "robot", "robotic",
                    "demon", "demonic", "vampire")
+ANIMAL_SET = frozenset(ANIMAL_WORDS)
+CREATURE_SET = frozenset(CREATURE_WORDS)
+# The animals' names that hold a person's or a fantasy creature's word, longest first.
+ANIMAL_NAMES_WITH_A_PERSON = tuple(sorted((name for name in ANIMAL_WORDS if len(name.split()) > 1 and any(
+    word in CHARACTER_WORDS or word in UNNATURAL_WORDS for word in name.split())), key=len, reverse=True))
+_ANIMAL_LIKENESS = re.compile(rf"(?<![a-z\-])(?:{'|'.join(ANIMAL_LIKENESS_WORDS)})(?![a-z\-])")
 # A creature's word that, after an animal's name or before "of" and one, names what is left of the animal, an object:
 # "a fish skeleton", "the skeleton of a horse", as "a wolf skull" is a skull ("a skeleton" alone is a character).
 REMAINS_WORDS = ("skeleton",)
@@ -377,7 +480,8 @@ CARRIED_ON_WORDS = ("on",)
 NOT_A_CHARACTER_WORDS = ("statue", "statuette", "figurine", "sculpture", "carving", "carved", "toy", "chess",
                          "rocking", "plush", "stuffed", "puppet", "ornament", "weathervane", "hand guard", "arm guard",
                          "shin guard", "knee guard", "neck guard", "mouth guard", "finger guard", "fire guard",
-                         "cross guard", "teddy", "hobby horse", "garden gnome")
+                         "cross guard", "teddy", "hobby horse", "garden gnome", "pommel horse", "vaulting horse",
+                         "clothes horse", "scratching post")
 # What the picture-against-prompt judge (subject_judge) compares a picture with: the prompt itself, against every other
 # kind of thing release 1 makes and a few things a picture might show instead of the one asked for. Each kind is its
 # words (any of them in a prompt makes it the prompt's own kind, not a contrast) and one description of its look that
@@ -514,6 +618,9 @@ class Subject:
     several: str = ""  # the words that ask for more than one thing ("" for one): not made (SEVERAL_THINGS)
     pair: str = ""  # a pair of one thing, made once and placed twice: "mirror" (a left and a right) or "copy"
     qualities: list = field(default_factory=list)  # the qualities the words name ("curved", "round"), judged
+    group: str = ""  # an animal's group: four-legged, bird, fish, snake-or-lizard, insect-or-spider ("" for others)
+    plan: str = ""  # an animal's body plan: four-legged, bird, fish, snake, lizard, insect or spider
+    pose: str = ""  # an animal's neutral pose, said to the picture model
     why: dict = field(default_factory=dict)
 
     @property
@@ -550,9 +657,16 @@ def slug_of(prompt):
     return "-".join(kept[:4])[:MOST_SLUG_CHARACTERS].strip("-") or "object"
 
 
+@functools.lru_cache(maxsize=None)
+def _word_pattern(word):
+    """`word` as whole words, a plural s allowed (compiled once: the creature words alone outnumber the regex
+    cache)."""
+    return re.compile(rf"(?<![a-z]){re.escape(word)}s?(?![a-z])")
+
+
 def _found(text, word):
     """`word` in `text` as whole words (a plural s allowed)."""
-    return re.search(rf"(?<![a-z]){re.escape(word)}s?(?![a-z])", text) is not None
+    return _word_pattern(word).search(text) is not None
 
 
 # Words that deny the word after them, a few words on ("a book, never opened", "a chest that cannot be opened").
@@ -563,7 +677,7 @@ NEGATION_REACH = 3
 def _said(text, word):
     """`word` in `text` as whole words (`_found`), at least once not denied by a negation in the
     `NEGATION_REACH` words before it."""
-    for match in re.finditer(rf"(?<![a-z]){re.escape(word)}s?(?![a-z])", text):
+    for match in _word_pattern(word).finditer(text):
         before = re.findall(r"[a-z']+", text[:match.start()].replace("\u2019", "'"))[-NEGATION_REACH:]
         if not any(w in NEGATIONS for w in before):
             return True
@@ -586,7 +700,9 @@ AFTER_THE_HEAD_NOUN = ("in", "with", "of", "on", "under", "holding", "filled", "
                        "a", "an", "the", "one", "two", "three", "four", "five", "very", "slightly", "quite", "rather",
                        "fairly", "almost", "nearly", "just", "so", "too", "barely", "partly", "fully", "still",
                        "upside", "standing", "lying", "leaning", "old", "new", "small", "large", "big")
-# Known words that name their thing before another word: "a chess knight" is a chess piece.
+# Known words that name their thing before another word: "a chess knight" is a chess piece. Alone such a word names
+# nothing: "a chess" is no thing (the facts trial F0, 18 Nov 2026: it was read as a 10 cm piece; the tables have no
+# chess set to map it to, so it is read as an unknown thing).
 NAMED_BEFORE_ITS_NOUN = ("chess",)
 # Names of two or more words, each word a different thing: the judge is asked the whole name ("a lobster pot" is a
 # trap, not a pot; "a chest of drawers" not a chest).
@@ -629,7 +745,7 @@ def _ends_a_name(part, word):
     """Whether `word` is found in `part` at least once not followed by another noun (`AFTER_THE_HEAD_NOUN`): "a coin
     purse" names no coin, "a sword about a metre long" a sword."""
     if word in NAMED_BEFORE_ITS_NOUN:
-        return True
+        return re.search(rf"(?<![a-z]){re.escape(word)}\s+[a-z]", part) is not None
     for match in re.finditer(rf"(?<![a-z]){re.escape(word)}(?:e?s)?(?![a-z])", part):
         rest = part[match.end():]
         if rest.startswith(("'", "\u2019", "-")):
@@ -905,19 +1021,29 @@ def _creature_in(phrase, creature_words):
         return ""
     last = None
     for word in creature_words:
-        for match in re.finditer(rf"(?<![a-z]){re.escape(word)}s?(?![a-z])", phrase):
+        for match in _word_pattern(word).finditer(phrase):
             if phrase[match.end():].startswith(("'", "\u2019", "-")):
                 continue
             # What is left of an animal is an object: "a fish skeleton".
             if word in REMAINS_WORDS:
                 before = re.findall(r"[a-z]+", phrase[:match.start()])
-                if before and any(re.fullmatch(rf"{re.escape(animal)}s?", before[-1]) for animal in ANIMAL_WORDS):
+                if before and _is_creature_word(before[-1], ANIMAL_SET):
                     continue
+            if _thing_sense(phrase, word, match):
+                continue
             if last is None or (match.end(), len(word)) > last[:2]:
-                last = (match.end(), len(word), word)
+                last = (match.end(), len(word), word, match.start())
+    if last is None and creature_words in (CREATURE_WORDS, ANIMAL_WORDS):
+        last = _animal_by_ending_in(phrase)
     if last is None:
         return ""
     after = re.findall(r"[a-z]+", phrase[last[0]:])
+    # A likeness of an animal ("a stone lion", "a rubber duck") and an animal's name saying what a thing is like ("a
+    # bee shaped brooch") are objects.
+    if is_animal_name(last[2]) and _ANIMAL_LIKENESS.search(phrase[:last[3]]):
+        return ""
+    if len(after) >= 2 and after[0] in LIKE_PARTICIPLES:
+        return ""
     things = {*STANDING, *NOT_STANDING, *(w for table in WEAPON_KINDS.values() for w in table)}
     if not after or after == [after[0]] and after[0] in IRREGULAR_PARTICIPLES:
         return last[2]
@@ -927,6 +1053,62 @@ def _creature_in(phrase, creature_words):
                                                                              for thing in things):
         return last[2]
     return ""
+
+
+def plan_by_ending(word):
+    """The body plan (or the later kinds) of an unknown one-word name by its ending (ANIMAL_NAME_ENDINGS), or ""."""
+    if word in ANIMAL_SET or word in ANIMAL_ENDING_EXCEPTIONS or " " in word or word in known_things():
+        return ""
+    for ending, plan in ANIMAL_NAME_ENDINGS:
+        if word.endswith(ending) and len(word) - len(ending) >= LEAST_ENDING_PREFIX:
+            return plan
+    return ""
+
+
+def is_animal_name(word):
+    """Whether `word` names an animal: a name of the table or the old list, or an unknown name with an animal's
+    ending."""
+    return word in ANIMAL_SET or bool(plan_by_ending(word))
+
+
+def _animal_by_ending_in(phrase):
+    """The last word of `phrase` that is an animal by its ending (a plural s allowed), as `_creature_in` keeps it
+    (its end, length, the singular name, its start), or None."""
+    found = None
+    for match in re.finditer(r"[a-z]+", phrase):
+        word = match.group()
+        name = word if plan_by_ending(word) else word[:-1] if word.endswith("s") and plan_by_ending(word[:-1]) else ""
+        if name and not phrase[match.end():].startswith(("'", "\u2019", "-")):
+            found = (match.end(), len(name), name, match.start())
+    return found
+
+
+def _is_creature_word(word, creature_words):
+    """Whether `word` (one word) is one of `creature_words` (a set), a plural s allowed."""
+    return word in creature_words or (word.endswith("s") and word[:-1] in creature_words)
+
+
+def _thing_sense(phrase, word, match):
+    """Whether the animal's name found (`match` of `word`) is a thing here (THING_SENSES): "a fishing fly", "a parrot
+    perch"."""
+    sense = THING_SENSES.get(word)
+    if not sense:
+        return False
+    before = re.findall(r"[a-z]+", phrase[:match.start()])
+    after = re.findall(r"[a-z]+", phrase[match.end():])
+    if before and before[-1] in sense.get("after", ()):
+        return True
+    if after and after[0] in sense.get("before", ()):
+        return True
+    return bool(sense.get("after_a_creature") and before and _is_creature_word(before[-1], CREATURE_SET))
+
+
+def _masked(phrase, names):
+    """`phrase` with each of `names` found in it as whole words written over, so no word in them is read alone ("a
+    bearded dragon" holds no dragon, "a jumping spider" no pose)."""
+    for name in names:
+        phrase = _word_pattern(name).sub(lambda match: "z" * len(match.group()), phrase)
+    return phrase
 
 
 def _unnatural(phrase, animal):
@@ -945,9 +1127,12 @@ def creature_kind(text, creature):
     horse", "a horse and rider" ask for a character, the later release, and so do "a zombie dog" and "a skeleton
     horse"; "a giant spider", "a guard dog", "a king's horse", "a horse for a knight" and "a horse and a statue of a
     knight" ask for an animal."""
-    if creature not in ANIMAL_WORDS:
+    if not is_animal_name(creature):
         return "character", creature
     for _, phrase in _asking_phrases(text):
+        # An animal's name holding a person's or a fantasy creature's word names neither ("a bearded dragon", "a king
+        # cobra", "a vampire bat").
+        phrase = _masked(phrase, ANIMAL_NAMES_WITH_A_PERSON)
         person = _unnatural(phrase, creature) or _creature_in(phrase, CHARACTER_WORDS)
         if person:
             return "character", person
@@ -966,9 +1151,13 @@ def subject_of(prompt):
     if not text:
         why["kind"] = "nothing to read: the prompt is empty"
         return Subject(prompt="", kind="object", noun="", why=why, not_yet=EMPTY_PROMPT)
-    creature = character_of(text)
+    # Colours joined by "and" describe one creature ("a black and white cow"): read as one word for finding it.
+    creature_text = COLOUR_PAIR.sub(lambda match: f"{match.group(1)}-{match.group(3)}", text)
+    creature = character_of(creature_text)
     if creature:
-        kind, word = creature_kind(text, creature)
+        kind, word = creature_kind(creature_text, creature)
+        if kind == "animal" and animals_switched_on():
+            return _animal_subject(cleaned(prompt), creature_text, word, why)
         if kind == "animal":
             why["kind"] = f"an animal: the word '{word}'; animals come in a later release"
             return Subject(prompt=cleaned(prompt), kind="animal", noun=word, why=why, not_yet=ANIMALS_LATER)
@@ -985,7 +1174,19 @@ def subject_of(prompt):
                                   + ("its mirror image (a left and a right)" if paired == "mirror" else "an exact copy"))
             return single
     if several:
-        if one and (several_of(one)[0] or character_of(one)):
+        creature = character_of(one) if one else ""
+        # A plural the creature words do not hold ("two calves"): an animal of the table. Switched on, it is answered
+        # as several animals; switched off, as several things, the one named as before the table.
+        if creature and creature_kind(one, creature)[0] == "animal":
+            if animals_switched_on():
+                one_animal = _animal_subject(cleaned(one), one, creature, {})
+                if not one_animal.not_yet:
+                    why["kind"] = f"more than one animal: {several}; model-maker makes one animal at a time"
+                    return Subject(prompt=cleaned(prompt), kind="animal", noun=one_animal.noun,
+                                   group=one_animal.group, plan=one_animal.plan, why=why, several=several,
+                                   not_yet=SEVERAL_ANIMALS.format(one=_article(one_animal.noun)))
+            creature = ""
+        if one and (several_of(one)[0] or creature):
             one = ""
         named = _last_thing(one, known_things()) if one else None
         why["kind"] = f"more than one thing: {several}; model-maker makes one object at a time"
@@ -1073,6 +1274,138 @@ def subject_of(prompt):
                    qualities=[quality for quality, _ in qualities])
 
 
+def animals_switched_on():
+    """Whether the animal version is switched on (the environment variable ANIMALS_SWITCH set to 1, on, yes or
+    true): then animals of the groups made (GROUPS_MADE) are made; else every animal is answered ANIMALS_LATER."""
+    return os.environ.get(ANIMALS_SWITCH, "").strip().lower() in ("1", "on", "yes", "true")
+
+
+# Words that ask for a pose (docs/animals.md: one neutral pose a group; asked poses come later), each found as a whole
+# word not denied ("not sleeping"), and phrases that do. A group's own pose word leaves it made (NEUTRAL_POSE_WORDS).
+POSE_WORDS = ("sleeping", "asleep", "lying", "laying", "sitting", "seated", "sat", "crouching", "crouched", "curled",
+              "coiled", "rearing", "jumping", "leaping", "running", "galloping", "trotting", "walking", "flying",
+              "soaring", "gliding", "hovering", "diving", "swimming", "perched", "perching", "pouncing", "prowling",
+              "stalking", "howling", "roaring", "barking", "grazing", "eating", "feeding", "drinking", "rolling",
+              "stretching", "scratching", "licking", "kneeling", "climbing", "hanging", "hunting", "fighting",
+              "charging", "attacking", "striking", "hissing", "yawning", "playing", "dancing", "begging", "bucking",
+              "kicking", "preening", "singing", "spread", "outstretched", "raised", "hooded")
+POSE_PHRASES = re.compile(r"\bon (?:its|his|her|their) (?:back|side|hind legs|hind feet)\b|\bupside down\b|"
+                          r"\bcurled up\b|\blying down\b|\bwings? (?:open|spread|outstretched|raised|up)\b|"
+                          r"\bopen wings\b|\bmouth open\b|\bopen mouth")
+NEUTRAL_POSE_WORDS = {"fish": ("swimming",), "snake": ("lying",), "lizard": ("lying",)}
+# The animals' names that hold a pose word ("a jumping spider", "a praying mantis", "a flying fish").
+ANIMAL_NAMES_WITH_A_POSE = tuple(sorted((name for name in ANIMAL_WORDS if any(
+    word in POSE_WORDS or PARTICIPLE.fullmatch(word) for word in name.split()) and len(name.split()) > 1),
+    key=len, reverse=True))
+# A count or a group of animals asks for several (one at a time, as for things).
+ANIMAL_GROUP_WORDS = GROUP_WORDS + ("flock", "herd", "pack", "swarm", "school", "family", "litter", "brood")
+# Things that are also parts of an animal: "a cow with horns", "a dog with a bone" asks for a thing, but horns are the
+# cow's.
+ANIMAL_PARTS = ("horn", "bone", "skull", "feather")
+
+
+def _animal_subject(prompt, text, word, why):
+    """The subject for an animal when the animal version is switched on: made when it is of a group made
+    (GROUPS_MADE), in its neutral pose and alone; else answered by name: a kind or a group that comes later, an asked
+    pose, several animals, an animal with a thing."""
+    name = ANIMAL_PLURALS.get(word, word)
+    if name in ANIMALS_LATER_BY_NAME:
+        kinds = ANIMALS_LATER_BY_NAME[name]
+        why["kind"] = f"an animal: the word '{word}'; {kinds[0].lower() + kinds[1:]} come later"
+        return Subject(prompt=prompt, kind="animal", noun=name, why=why,
+                       not_yet=ANIMAL_KINDS_LATER.format(kinds=kinds))
+    animal = ANIMALS.get(name)
+    by_ending = plan_by_ending(name) if animal is None else ""
+    if by_ending and by_ending not in PLAN_DEFAULT_SIZES_M:
+        why["kind"] = f"an animal: the word '{word}', by its ending; {by_ending[0].lower() + by_ending[1:]} come later"
+        return Subject(prompt=prompt, kind="animal", noun=name, why=why,
+                       not_yet=ANIMAL_KINDS_LATER.format(kinds=by_ending))
+    if by_ending:
+        group = next(group for group, plans in GROUPS.items() if by_ending in plans)
+        animal = {"plan": by_ending, "group": group, "size_m": PLAN_DEFAULT_SIZES_M[by_ending],
+                  "pose": ANIMAL_POSES[by_ending]}
+        why["by_ending"] = f"'{name}' is not in the table; by its ending {_article(by_ending)}, at the size of its kind"
+    if animal is None:
+        why["kind"] = f"an animal, not named: the word '{word}'"
+        return Subject(prompt=prompt, kind="animal", noun=name, why=why, not_yet=ANIMAL_NOT_NAMED)
+    if animal["group"] not in GROUPS_MADE:
+        kinds = GROUP_NAMES[animal["group"]]
+        why["kind"] = (f"an animal: the word '{name}' ({animal['group']}, body plan {animal['plan']}); "
+                       f"{kinds[0].lower() + kinds[1:]} come later")
+        return Subject(prompt=prompt, kind="animal", noun=name, group=animal["group"], plan=animal["plan"], why=why,
+                       not_yet=ANIMAL_KINDS_LATER.format(kinds=kinds))
+    one = _article(name)
+    pose = _pose_asked(text, animal["plan"])
+    if pose:
+        why["kind"] = f"an animal: the word '{name}'; the pose '{pose}' is asked, and poses come later"
+        return Subject(prompt=prompt, kind="animal", noun=name, group=animal["group"], plan=animal["plan"], why=why,
+                       not_yet=ANIMAL_POSES_LATER.format(one=one))
+    several = _several_animals(text, word, name)
+    if several:
+        why["kind"] = f"more than one animal: {several}; model-maker makes one animal at a time"
+        return Subject(prompt=prompt, kind="animal", noun=name, group=animal["group"], plan=animal["plan"], why=why,
+                       several=several, not_yet=SEVERAL_ANIMALS.format(one=one))
+    thing = _thing_with_animal(text)
+    if thing:
+        why["kind"] = f"an animal with a thing: '{name}' and '{thing}'; an animal with a thing comes later"
+        return Subject(prompt=prompt, kind="animal", noun=name, group=animal["group"], plan=animal["plan"], why=why,
+                       not_yet=ANIMAL_WITH_THING.format(one=one))
+    why["kind"] = f"an animal: the word '{name}' ({animal['group']}, body plan {animal['plan']})"
+    why["size"] = f"{animal['size_m']} m: a {name}'s usual largest size, nose to tail (animal_words.json)"
+    why["pose"] = f"its group's neutral pose: {animal['pose']}"
+    return Subject(prompt=prompt, kind="animal", noun=name, group=animal["group"], plan=animal["plan"],
+                   pose=animal["pose"], size_m=animal["size_m"], why=why)
+
+
+def _pose_asked(text, plan):
+    """The word or phrase in the (lowered) text that asks for a pose other than the body plan's neutral one, or ""."""
+    text = _masked(text, ANIMAL_NAMES_WITH_A_POSE)
+    for word in POSE_WORDS:
+        if word not in NEUTRAL_POSE_WORDS.get(plan, ()) and _said(text, word):
+            return word
+    phrase = POSE_PHRASES.search(text)
+    if phrase and not (phrase.group() == "lying down" and "lying" in NEUTRAL_POSE_WORDS.get(plan, ())):
+        return phrase.group()
+    return ""
+
+
+def _several_animals(text, word, name):
+    """Why the (lowered) text asks for more than one animal ("" when it asks for one): a plural, a count, a group, or
+    a second animal asked for."""
+    if word in ANIMAL_PLURALS:
+        return f"the plural '{word}'"
+    phrases = _asking_phrases(text)
+    head = phrases[0][1]
+    for form in sorted(plurals_of(name) - {name}, key=len, reverse=True):
+        if re.search(rf"(?<![a-z]){re.escape(form)}(?![a-z'\u2019])", head):
+            return f"the plural '{form}'"
+    words_of_head = re.findall(r"[a-z]+|\d+", head)
+    for at, said in enumerate(words_of_head):
+        counts = said in COUNT_WORDS or (said.isdigit() and int(said) >= 2) or said in ANIMAL_GROUP_WORDS
+        following = words_of_head[at + 1] if at + 1 < len(words_of_head) else ""
+        if counts and not PARTICIPLE.fullmatch(following) and not re.search(rf"\b{said}-", head):
+            return f"the count '{said}'" if said not in ANIMAL_GROUP_WORDS else f"'{said}'"
+    if len(phrases) > 1 and phrases[1][0] == "of" and re.search(
+            rf"(?<![a-z])(?:{'|'.join(ANIMAL_GROUP_WORDS)})\W*$", head):
+        return f"'{re.findall(r'[a-z]+', head)[-1]}'"
+    for _, phrase in phrases[1:]:
+        other = _creature_in(_masked(phrase, ANIMAL_NAMES_WITH_A_PERSON), ANIMAL_WORDS)
+        if other:
+            return f"'{name}' and '{other}'"
+    return ""
+
+
+def _thing_with_animal(text):
+    """The known thing the (lowered) text asks for beside the animal ("a dog with a ball", "a cat on a chair"), or
+    "": a thing named in a phrase after the head phrase, not a part of an animal (ANIMAL_PARTS)."""
+    things = known_things() - set(ANIMAL_PARTS)
+    for _, phrase in _asking_phrases(text)[1:]:
+        named = _last_thing(phrase, things)
+        if named:
+            return named[1]
+    return ""
+
+
 def _say_qualities(why, qualities):
     if qualities:
         why["qualities"] = "; ".join(f"{quality}: the word '{word}'; the picture must show it, not "
@@ -1112,8 +1445,38 @@ def names_the_thing(prompt, name):
     return not any(word in COPY_WORDS for word in before)
 
 
+# The animal version's view and pose a body plan, in place of the pose and the view (plan-after-030 row A2, wording W3:
+# 9 of 10 tuning animals got a usable picture). Used only with the animal switch on. Four-legged: an exact side
+# profile, because a head turned even slightly toward the camera is made turned in 3D and breaks the walk; on 8 fresh
+# animals it gave a straight, good head in 66 % of tries against 16 % for the earlier words (docs/animals.md "Heads").
+ANIMAL_PICTURE_WORDS = {
+    "four-legged": ("standing still in a neutral pose in exact side profile, its head in profile too with one eye "
+                    "showing, its nose pointing the same way as its chest, its legs straight, the near legs a little "
+                    "ahead of the far legs so all four legs are visible and not overlapping, seen from directly beside "
+                    "it, the camera level with its back"),
+    "bird": ("standing upright on its two legs in a neutral pose, its legs straight and a little apart, its wings "
+             "folded, seen from the side and a little in front, the eye a little above its back, both legs and feet "
+             "visible"),
+    "fish": ("in side profile, its body straight and level, its back fin at the top, its belly fins below, its tail fin "
+             "spread, seen from directly beside it at its own height"),
+    "snake": ("stretched out on its belly in a gentle wave, not coiled, its head resting low, seen at a slant from above "
+              "and in front, halfway between side-on and top-down"),
+    "lizard": ("resting still on its four splayed legs, its belly low, its tail straight back, seen at a slant from "
+               "above and in front, halfway between side-on and top-down, every leg visible"),
+    "insect": ("standing still on its six legs, its body level, its legs spread, seen at a slant from above and in "
+               "front, halfway between side-on and top-down, every leg visible and not overlapping"),
+    "spider": ("standing still on its eight legs, its body level, its legs spread, seen at a slant from above and in "
+               "front, halfway between side-on and top-down, every leg visible and not overlapping"),
+}
+
+
 def picture_prompt(subject, lead=DEFAULT_LEAD):
-    """The words the picture model is given: the light first, then the user's words, then the view and style."""
+    """The words the picture model is given: the light first, then the user's words, then the view and style. With the
+    animal switch on, an animal of a known body plan is said in its plan's words (ANIMAL_PICTURE_WORDS) instead of its
+    pose and the object view."""
+    if subject.kind == "animal" and subject.plan in ANIMAL_PICTURE_WORDS and animals_switched_on():
+        style = LETTERED_STYLE if lettering_asked(subject.prompt) else STYLE
+        return f"{LEADS[lead]} {subject.prompt}, {ANIMAL_PICTURE_WORDS[subject.plan]}, {style}"
     if subject.weapon_kind == "shield":
         view = SHIELD_VIEW
     elif subject.weapon_kind == "bow":
@@ -1133,7 +1496,8 @@ def picture_prompt(subject, lead=DEFAULT_LEAD):
     head += "".join(f", {said}" for name, said in THING_PICTURE_WORDS.items() if names_the_thing(subject.prompt, name))
     curve = f", {CURVED_BLADE_WORDS}" if subject.weapon_kind == "curved blade" else ""
     style = LETTERED_STYLE if lettering_asked(subject.prompt) else STYLE
-    return f"{LEADS[lead]} {subject.prompt}{state}{head}{curve}, {view}, {style}"
+    pose = f", {subject.pose}" if subject.kind == "animal" and subject.pose else ""
+    return f"{LEADS[lead]} {subject.prompt}{state}{head}{curve}{pose}, {view}, {style}"
 
 
 def lettering_asked(prompt):

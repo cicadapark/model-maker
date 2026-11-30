@@ -14,6 +14,9 @@
 #   --with-question-judge       the optional question judge (llama.cpp's server and Qwen 3.5 9B, 7 GB), which asks
 #                               each finished object whether it is the thing named (docs/objects.md); the default
 #   --without-question-judge    not the question judge; one installed before is switched off (its server removed)
+#   --with-animals              animals too (off by default): the animal painter (a 23 GB download) and its own
+#                               Python environment (.venv-animals, 8 GB, from python/animal-painter.lock); implies the
+#                               question judge, which chooses an animal's picture (docs/animals.md)
 #
 # What it installs, all under this folder (delete the folder and it is gone):
 #   .tools/uv, .tools/python    uv (a pinned release, its sha256 checked) and the CPython 3.11 it installs
@@ -29,6 +32,8 @@
 #   sources/                    the view painter's own code at the commit registry/models.toml names
 #   .tools/llama-b11600/        llama.cpp's server (MIT), its CPU release archive of tag b11600, its sha256 checked,
 #                               for the question judge (optional)
+#   .venv-animals/              with --with-animals only: the animal painter's environment, every wheel's sha256
+#                               checked, every package's licence checked
 #   models/                     each model after its licence is shown and accepted, from its hub at its pinned
 #                               revision, every file checked against the registry's sha256
 # A second run checks what is there and carries on where the first stopped. See docs/setup.md.
@@ -73,6 +78,7 @@ yes=0
 skip_models=0
 skip_tests=0
 question_judge=1
+animals=0
 token_file=""
 
 row() { rows+=("$1|$2|$3"); }
@@ -227,6 +233,15 @@ check_question_judge() {
     fi
 }
 
+# Animals, optional and off by default: the animal painter's environment and its model; not counted as missing.
+check_animals() {
+    if [ -x "$here/.venv-animals/bin/python" ] && [ -f "$here/models/ernie-image-turbo/model_index.json" ]; then
+        row "animals" "the animal painter and its environment" "ok (a 16 GB card; 12 GB not claimed)"
+    else
+        row "animals" "not set up" "optional: ./setup.sh --with-animals (a 23 GB download, an 8 GB environment, a 16 GB card)"
+    fi
+}
+
 check_tesseract() {
     local version major languages
     if ! command -v tesseract >/dev/null 2>&1; then
@@ -290,6 +305,7 @@ checked() {
     check_tool "tar" tar "tar"
     check_tesseract
     check_question_judge
+    check_animals
     print_table
 }
 
@@ -363,6 +379,20 @@ install_python() {
     "$uv" pip check --quiet --python "$venv/bin/python"
     echo "Python packages: python/requirements.lock installed ($(du -sh "$venv" | cut -f1)) in $((SECONDS - started)) s"
     "$venv/bin/python" -I python/model_maker/check_licences.py
+}
+
+# The animal painter's own environment: the same CPython, exactly its lock, every wheel's sum and every licence
+# checked with its own Python. Made only with --with-animals.
+install_animal_environment() {
+    local uv="$tools/uv/uv" started=$SECONDS animals_venv="$here/.venv-animals"
+    if [ ! -x "$animals_venv/bin/python" ] || [ "$("$animals_venv/bin/python" -c 'import platform; print(platform.python_version())')" != "$PYTHON_VERSION" ]; then
+        rm -rf "$animals_venv"
+        "$uv" venv --quiet --python "$PYTHON_VERSION" "$animals_venv"
+    fi
+    "$uv" pip sync --quiet --python "$animals_venv/bin/python" --require-hashes --only-binary :all: python/animal-painter.lock
+    "$uv" pip check --quiet --python "$animals_venv/bin/python"
+    echo "The animal painter's packages: python/animal-painter.lock installed ($(du -sh "$animals_venv" | cut -f1)) in $((SECONDS - started)) s"
+    "$animals_venv/bin/python" -I python/model_maker/check_licences.py
 }
 
 make_test_certificate() {
@@ -451,6 +481,7 @@ fetch_models() {
     local args=()
     [ "$yes" -eq 1 ] && args+=(--yes)
     [ "$question_judge" -eq 0 ] && args+=(--without question-judge)
+    [ "$animals" -eq 1 ] && args+=(--with animals)
     [ -n "$token_file" ] && args+=(--hf-token-file "$token_file")
     "$venv/bin/python" -I setup/fetch_models.py --models "$here/models" --sources "$here/sources" "${args[@]}"
 }
@@ -475,7 +506,9 @@ self_test() {
     fi
     if [ "$skip_models" -eq 0 ]; then
         # Every model file present and its sum the registry's, every stage's code importing, the card seen.
-        "$venv/bin/python" -I setup/fetch_models.py --models "$here/models" --sources "$here/sources" --verify | tail -n 2
+        local verify=(--verify)
+        [ "$animals" -eq 1 ] && verify+=(--with animals)
+        "$venv/bin/python" -I setup/fetch_models.py --models "$here/models" --sources "$here/sources" "${verify[@]}" | tail -n 2
         "$venv/bin/python" -I setup/smoke.py "$here/models" "$here/sources"
         "$venv/bin/python" -I -c 'import torch; assert torch.cuda.is_available(), "PyTorch sees no card"; p = torch.cuda.get_device_properties(0); print(f"PyTorch {torch.__version__} sees {p.name}, {p.total_memory / 2**30:.0f} GB")'
     fi
@@ -498,6 +531,10 @@ setup() {
     install_uv
     install_python
     make_test_certificate
+    if [ "$animals" -eq 1 ]; then
+        step "The animal painter's environment (optional)"
+        install_animal_environment
+    fi
     step "Rust and model-maker-simplify"
     install_rust
     build_rust
@@ -536,11 +573,17 @@ while [ $# -gt 0 ]; do
         --skip-tests) skip_tests=1 ;;
         --with-question-judge) question_judge=1 ;;
         --without-question-judge) question_judge=0 ;;
-        -h | --help) sed -n '2,33p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --with-animals) animals=1 ;;
+        -h | --help) sed -n '2,38p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "setup: unknown option $1 (see ./setup.sh --help)" >&2; exit 2 ;;
     esac
     shift
 done
+
+if [ "$animals" -eq 1 ] && [ "$question_judge" -eq 0 ]; then
+    echo "setup: --with-animals needs the question judge (it chooses each animal's picture): leave out --without-question-judge" >&2
+    exit 2
+fi
 
 if [ "$mode" = check ]; then
     check_only

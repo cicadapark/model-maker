@@ -167,6 +167,23 @@ only, not with an older driver of the CUDA 12 line. Left out of
 the environment the pipeline was tried in, as it runs nothing of theirs: the TRELLIS and spconv packages (cumm,
 spconv, pccm, ccimport, xformers, ...), omegaconf.
 
+### Animals (optional, off by default)
+
+`./setup.sh --with-animals` adds what animals need, and nothing of it comes with a setup for objects:
+
+- the animal painter, ERNIE-Image-Turbo (Baidu, Apache-2.0; its text encoder Ministral 3 3B and its image decoder,
+  FLUX.2 [klein] 4B's, both Apache-2.0), 23 GB, at the revision the registry pins, every file checked; its prompt
+  enhancer is not downloaded;
+- its own Python environment, `.venv-animals` (8 GB), from `python/animal-painter.lock`: it needs newer libraries
+  than the pipeline's (PyTorch 2.10, CUDA 12.8 build; diffusers 0.42.1; transformers 5.22.2), so it is a second
+  environment and the pipeline's own stays exactly as objects were measured with it. Its wheels' sums and its
+  packages' licences are checked as the first environment's are.
+
+The animal painter runs as its own process (`python/model_maker/animal_painter_child.py`), started by the pipeline
+with a fixed argument list and a clean environment, and it ends before the cut-out, so the card holds one picture
+model at a time. Animals also need the question judge: it chooses each animal's picture (docs/animals.md).
+Animals need a graphics card with 16 GB; 12 GB is not claimed (the measurement is in docs/animals.md).
+
 ## On a 12 GB card
 
 Two changes let a 12 GB card make objects; neither changes what is made.

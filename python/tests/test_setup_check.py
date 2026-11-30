@@ -168,3 +168,29 @@ class Cuda(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@runs_setup_sh
+class Animals(unittest.TestCase):
+    """Animals are set up only when asked for: the check says so, and nothing animal is made or fetched by default."""
+
+    def test_the_check_has_an_animals_row_that_counts_nothing_missing(self):
+        done = subprocess.run(["bash", SETUP, "--check-only"], capture_output=True, text=True, timeout=120)
+        rows = [line for line in done.stdout.splitlines() if line.startswith("animals")]
+        self.assertEqual(len(rows), 1, done.stdout)
+        self.assertNotIn("MISSING", rows[0])
+
+    def test_a_default_setup_makes_no_second_environment_and_fetches_no_animal_file(self):
+        with open(SETUP) as file:
+            script = file.read()
+        self.assertIn("\nanimals=0\n", script)
+        # The second environment and the animal painter's download each only behind the option.
+        self.assertRegex(script, r'if \[ "\$animals" -eq 1 \]; then\n\s+step "The animal painter\'s environment')
+        self.assertRegex(script, r'\[ "\$animals" -eq 1 \] && args\+=\(--with animals\)')
+        self.assertEqual(script.count("install_animal_environment"), 2)  # its definition and its one call
+
+    def test_animals_without_the_question_judge_is_refused(self):
+        done = subprocess.run(["bash", SETUP, "--with-animals", "--without-question-judge", "--check-only"],
+                              capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("--with-animals needs the question judge", done.stderr)
