@@ -193,11 +193,12 @@ class TheStage(unittest.TestCase):
         self.assertEqual(goose.record["picture"]["scores"], {str(s): 0.8 for s in seeds})
         self.assertFalse(goose.has("picture.png"))
 
-    def test_off_linux_or_without_an_nvidia_card_the_painter_is_never_started(self):
+    def test_off_linux_and_windows_or_without_an_nvidia_card_the_painter_is_never_started(self):
         for system, backend, said in (("linux", "cpu", "Animals need an NVIDIA card (CUDA)"),
                                       ("linux", "mps", "Animals need an NVIDIA card (CUDA)"),
-                                      ("win32", "cuda", "Animals are made on Linux"),
-                                      ("darwin", "mps", "Animals are made on Linux")):
+                                      ("win32", "cpu", "Animals need an NVIDIA card (CUDA)"),
+                                      ("darwin", "mps", "Animals are made on Linux or Windows"),
+                                      ("darwin", "cuda", "Animals are made on Linux or Windows")):
             with self.subTest(system=system, backend=backend):
                 goose = self.job(f"a goose on {system} {backend}")
                 refusal = ANIMAL_REFUSAL(device.Device(backend), system=system)
@@ -208,6 +209,7 @@ class TheStage(unittest.TestCase):
                 self.assertTrue(goose.record["status"].startswith(f"not made: {said}"), goose.record["status"])
         self.assertNotIn("painter process", self.events)
         self.assertIsNone(ANIMAL_REFUSAL(device.Device("cuda"), system="linux"))
+        self.assertIsNone(ANIMAL_REFUSAL(device.Device("cuda"), system="win32"))
 
     def test_without_the_judge_nothing_is_painted(self):
         goose = self.job("a goose")

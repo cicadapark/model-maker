@@ -41,6 +41,27 @@ class TheLock(unittest.TestCase):
         for package, version in named.items():
             self.assertEqual(locked.get(package), version, package)
 
+    def test_windows_lock_keeps_the_measured_versions(self):
+        """Windows' lock (tools/ci/locks.py make animal-painter-windows-x86_64-cuda128): every package it shares with
+        the measured lock at the same version, torch as PyTorch's CUDA 12.8 build of the same release, every wheel
+        summed, and none of Linux's CUDA packages."""
+        windows = os.path.join(PYTHON, "locks", "animal-painter-windows-x86_64-cuda128.lock")
+        measured, locked = pins(self.lock), pins(windows)
+        self.assertGreater(len(locked), 10)
+        # Needed on Windows only (tqdm's terminal colours there), so not in Linux's measured lock.
+        self.assertEqual(set(locked) - set(measured), {"colorama"})
+        for package, version in locked.items():
+            if package in measured:
+                self.assertEqual(measured[package], version, package)
+        with open(windows) as file:
+            text = file.read()
+        self.assertRegex(text, r"(?m)^torch @ https://download\.pytorch\.org/whl/cu128/torch-2\.10\.0%2Bcu128-cp311-"
+                               r"cp311-win_amd64\.whl#sha256=[0-9a-f]{64}")
+        self.assertFalse([p for p in locked if p.startswith(("nvidia-", "triton"))])
+        for block in re.split(r"\n(?=[A-Za-z0-9_.-]+==)", text):
+            if re.match(r"[A-Za-z0-9_.-]+==", block):
+                self.assertRegex(block, r"--hash=sha256:[0-9a-f]{64}", block.split()[0])
+
     def test_the_object_lock_is_untouched(self):
         with open(os.path.join(PYTHON, "requirements.lock"), "rb") as file:
             self.assertEqual(hashlib.sha256(file.read()).hexdigest(), OBJECT_LOCK_SHA256)

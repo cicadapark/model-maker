@@ -87,7 +87,8 @@ struct Model {
     #[serde(default)]
     gated: bool,
     optional: Option<String>,
-    /// Fetched only when asked for (`setup.sh --with-animals`), never by the setup this window runs.
+    /// Fetched only when asked for (`setup.sh --with-animals`, on Windows `model-maker.exe setup --with-animals`), never
+    /// by the setup this window runs.
     #[serde(default)]
     on_request: bool,
     #[serde(default)]

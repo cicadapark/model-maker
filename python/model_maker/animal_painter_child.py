@@ -5,6 +5,7 @@ model_maker/animal_painter.py as
 
     .venv-animals/bin/python -I -B animal_painter_child.py --request REQUEST.json --out FOLDER
 
+(on Windows .venv-animals/Scripts/python.exe)
 and imports only the standard library, torch, diffusers and pillow (never model_maker: the two environments hold
 different versions). Its steps are the ones the animal pictures were measured with: the text encoder alone on the
 card, every prompt encoded, the encoder freed; then the painter, its transformer stored in 8-bit floats and computed
@@ -17,11 +18,11 @@ Writes each picture whole (a .part file renamed), then result.json last. Exit co
 the card's memory; 4 any other failure (the log's last line says which)."""
 
 import argparse
+import ctypes
 import hashlib
 import json
 import os
 import re
-import resource
 import sys
 import time
 
@@ -162,10 +163,43 @@ def painted(request, out):
         print(json.dumps(made[-1]), flush=True)
     return {"format": FORMAT, "pictures": made, "encode_seconds": round(encode_seconds, 1),
             "load_seconds": round(load_seconds, 1),
-            "resident_peak_mb": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024),
+            "resident_peak_mb": resident_peak_mb(),
             "versions": {"torch": torch.__version__, "diffusers": diffusers.__version__,
                          "transformers": transformers.__version__},
             "card": torch.cuda.get_device_name(0)}
+
+
+PID_FILE = "child.pid"
+
+
+class _MemoryCounters(ctypes.Structure):
+    """PROCESS_MEMORY_COUNTERS (psapi.h), Windows' memory counts of a process."""
+    _fields_ = [("cb", ctypes.c_uint32), ("PageFaultCount", ctypes.c_uint32),
+                ("PeakWorkingSetSize", ctypes.c_size_t), ("WorkingSetSize", ctypes.c_size_t),
+                ("QuotaPeakPagedPoolUsage", ctypes.c_size_t), ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t), ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t)]
+
+
+def resident_peak_mb(windows=os.name == "nt"):
+    """This process's peak resident memory in MB: getrusage's on Linux; on Windows (no `resource` module) the peak
+    working set, or None when it cannot be read."""
+    if not windows:
+        import resource
+
+        return round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)
+    counters = _MemoryCounters()
+    counters.cb = ctypes.sizeof(counters)
+    try:
+        kernel32, psapi = ctypes.windll.kernel32, ctypes.windll.psapi
+        kernel32.GetCurrentProcess.restype = ctypes.c_void_p  # a HANDLE: the pseudo-handle -1, kept whole
+        psapi.GetProcessMemoryInfo.argtypes = [ctypes.c_void_p, ctypes.POINTER(_MemoryCounters), ctypes.c_uint32]
+        psapi.GetProcessMemoryInfo.restype = ctypes.c_int
+        if not psapi.GetProcessMemoryInfo(kernel32.GetCurrentProcess(), ctypes.byref(counters), counters.cb):
+            return None
+    except (AttributeError, OSError):
+        return None
+    return round(counters.PeakWorkingSetSize / 2 ** 20)
 
 
 def main(argv=None):
@@ -183,6 +217,10 @@ def main(argv=None):
     except (OSError, ValueError, BadRequest) as error:
         print(f"animal painter: bad request: {error}", file=sys.stderr, flush=True)
         return BAD_REQUEST
+    # Its own process number, for the caller's wait until the card is left: on Windows the environment's python.exe
+    # is a redirector that starts this interpreter as its own child, so the process the caller started is not this.
+    with open(os.path.join(args.out, PID_FILE), "w") as file:
+        file.write(str(os.getpid()))
     try:
         result = painted(request, args.out)
     except Exception as error:  # noqa: BLE001 - the caller reads the exit code and this line, never a traceback

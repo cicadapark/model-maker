@@ -331,10 +331,11 @@ ANIMAL_BACKENDS = ("cuda",)
 
 
 def animal_refusal(device, system=None):
-    """Why animals cannot be made on this computer, in plain words, or None: Linux and an NVIDIA card only (0.5)."""
+    """Why animals cannot be made on this computer, in plain words, or None: Linux or Windows with an NVIDIA card
+    (0.5.1); macOS and other systems not yet."""
     system = system or sys.platform
-    if not system.startswith("linux"):
-        return "Animals are made on Linux with an NVIDIA card only for now; other systems come later."
+    if not (system.startswith("linux") or system == "win32"):
+        return "Animals are made on Linux or Windows with an NVIDIA card only for now; other systems come later."
     if device.backend not in ANIMAL_BACKENDS:
         return f"Animals need an NVIDIA card (CUDA); this computer runs on {WHAT[device.backend]}."
     return None
