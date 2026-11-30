@@ -8,6 +8,7 @@ object made names each model used with its version and licence.
 
 import hashlib
 import os
+import re
 import subprocess
 import sys
 import tomllib
@@ -23,6 +24,10 @@ CODE_ENDINGS = (".ckpt", ".bin", ".pt", ".pth", ".pkl", ".pickle", ".joblib",
 # kernel, a model_index.json naming components, a shard index naming weight files, a chat template): only ever with a
 # registry sum too. Every one a model of the registry needs is listed.
 CONFIG_ENDINGS = (".json", ".jinja")
+# The hub's listing of a commit's files, which newer huggingface_hub writes into a model folder it downloads into
+# (`.cache/huggingface/trees/<commit>.json`). It is read by the hub only, never by a loader, so it is let be; any other
+# configuration in the hub's cache is still refused.
+HUB_TREE_LISTING = re.compile(r"\.cache/huggingface/trees/[0-9a-f]{40}\.json")
 HASH_CHUNK = 8 * 1024 * 1024
 
 
@@ -106,7 +111,7 @@ def listed_files(folder, sums):
     Unlisted code and configurations are refused here, so no caller can read past them; so are a linked folder inside
     (the walk does not follow it, so what is behind it would not be checked) and a folder the walk cannot read. The
     hub's own cache files (`.metadata`, `.lock`, `.incomplete`) are unlisted files of neither kind, so they are let
-    be wherever they are."""
+    be wherever they are; so is its listing of a commit's files (`HUB_TREE_LISTING`)."""
     if not os.path.isdir(folder):
         return
 
@@ -120,11 +125,12 @@ def listed_files(folder, sums):
                                   f"does not follow; refusing to load it ({SET_UP_AGAIN})")
         for name in names:
             file_path = os.path.join(root, name)
-            listed = sums.get(os.path.relpath(file_path, folder).replace(os.sep, "/"))
+            inside = os.path.relpath(file_path, folder).replace(os.sep, "/")
+            listed = sums.get(inside)
             if listed is None and name.lower().endswith(CODE_ENDINGS):
                 raise RefusedFile(f"{file_path}: code or a pickle the registry does not list; refusing to load it "
                                   f"({SET_UP_AGAIN})")
-            if listed is None and name.lower().endswith(CONFIG_ENDINGS):
+            if listed is None and name.lower().endswith(CONFIG_ENDINGS) and not HUB_TREE_LISTING.fullmatch(inside):
                 raise RefusedFile(f"{file_path}: a configuration the registry does not list; refusing to load it "
                                   f"({SET_UP_AGAIN})")
             yield file_path, listed

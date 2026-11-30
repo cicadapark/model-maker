@@ -21,8 +21,15 @@ PLANTED_CODE = ("birefnet.so", "birefnet.cpython-311-x86_64-linux-gnu.so", "bire
                 "extra.pyc", "extra.PYO", "extra.pyw", "state.pickle", "state.joblib")
 # Code and configurations in the hub's cache folder are not let be: a component's module named as `../.cache/x` in a
 # model_index.json is imported from there.
+TREE = "0123456789abcdef" * 2 + "01234567"  # a commit id: 40 hex digits
 IN_THE_HUBS_CACHE = (os.path.join(".cache", "huggingface", "download", "config.json"),
-                     os.path.join(".cache", "huggingface", "x.py"))
+                     os.path.join(".cache", "huggingface", "x.py"),
+                     # Only the hub's listing by its exact name is let be: not another name, place or ending there.
+                     os.path.join(".cache", "huggingface", "trees", "config.json"),
+                     os.path.join(".cache", "huggingface", "trees", TREE + ".json.json"),
+                     os.path.join(".cache", "huggingface", "trees", "sub", TREE + ".json"),
+                     os.path.join(".cache", "huggingface", "trees", TREE + ".py"),
+                     os.path.join("sub", ".cache", "huggingface", "trees", TREE + ".json"))
 
 
 def planted(folder, name, text="print('planted')\n"):
@@ -112,7 +119,8 @@ class TheSumCheck(unittest.TestCase):
         cache = os.path.join(".cache", "huggingface", "download")
         for path in ("README.md", ".done", ".gitattributes", os.path.join(cache, "config.json.metadata"),
                      os.path.join(cache, "config.json.lock"), os.path.join(cache, "abc.incomplete"),
-                     os.path.join(".cache", "huggingface", ".gitignore")):
+                     os.path.join(".cache", "huggingface", ".gitignore"),
+                     os.path.join(".cache", "huggingface", "trees", TREE + ".json")):
             planted(self.folder, path, "not read\n")
         self.assertEqual(registry.verify_folder("m", self.folder, self.registry), 1)
 
