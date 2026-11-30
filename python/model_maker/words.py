@@ -364,8 +364,8 @@ CHARACTER_WORDS = (
     "golem", "robot", "monster", "creature", "beast", "cowboy", "cowgirl", "jockey", "horseman", "horsemen",
 )
 # The animal version (docs/animals.md): the animals known by name, each with its group, body plan, true size and
-# neutral pose, and the kinds that come later (animal_words.json). Until the version is switched on, every animal is
-# answered ANIMALS_LATER as before; the switch is the environment variable ANIMALS_SWITCH, for trials.
+# neutral pose, and the kinds that come later (animal_words.json). The version is on from 0.5.0; the environment
+# variable ANIMALS_SWITCH set to 0, off, no or false switches it off, and every animal is answered ANIMALS_LATER.
 ANIMALS_SWITCH = "MODEL_MAKER_ANIMALS"
 # The five groups, each with its body plans, and each body plan's neutral pose (read from animal_words.json).
 GROUPS, ANIMAL_POSES = {}, {}
@@ -1275,9 +1275,10 @@ def subject_of(prompt):
 
 
 def animals_switched_on():
-    """Whether the animal version is switched on (the environment variable ANIMALS_SWITCH set to 1, on, yes or
-    true): then animals of the groups made (GROUPS_MADE) are made; else every animal is answered ANIMALS_LATER."""
-    return os.environ.get(ANIMALS_SWITCH, "").strip().lower() in ("1", "on", "yes", "true")
+    """Whether the animal version is switched on: it is, unless the environment variable ANIMALS_SWITCH is set to 0,
+    off, no or false. On, animals of the groups made (GROUPS_MADE) are made; off, every animal is answered
+    ANIMALS_LATER."""
+    return os.environ.get(ANIMALS_SWITCH, "").strip().lower() not in ("0", "off", "no", "false")
 
 
 # Words that ask for a pose (docs/animals.md: one neutral pose a group; asked poses come later), each found as a whole

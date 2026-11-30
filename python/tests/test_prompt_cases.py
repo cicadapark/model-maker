@@ -1,9 +1,12 @@
 """How prompts are read: words.py against the shared cases (prompt_cases.json), which a program that checks prompts
-before the pipeline runs can test its own reading against, so the two cannot drift apart."""
+before the pipeline runs can test its own reading against, so the two cannot drift apart. The cases hold the answers
+with animals switched off (MODEL_MAKER_ANIMALS=0), as 0.4.0 read every prompt; how animals are read switched on is
+tested in test_animal_words.py."""
 
 import json
 import os
 import unittest
+from unittest import mock
 
 from model_maker import words
 
@@ -25,6 +28,11 @@ def verdict(prompt):
 
 
 class ThePipelineReadsTheSharedCases(unittest.TestCase):
+    def setUp(self):
+        switch = mock.patch.dict(os.environ, {words.ANIMALS_SWITCH: "0"})
+        switch.start()
+        self.addCleanup(switch.stop)
+
     def test_every_case_but_the_refusals_of_a_program_in_front(self):
         checked = 0
         for case in cases():

@@ -19,7 +19,7 @@ from .test_finish import painted_half
 
 REPOSITORY = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
 SWITCHED_ON = {words.ANIMALS_SWITCH: "1"}
-SWITCHED_OFF = {words.ANIMALS_SWITCH: ""}
+SWITCHED_OFF = {words.ANIMALS_SWITCH: "0"}
 UNLISTED = "an iron birdcage"
 
 

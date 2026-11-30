@@ -1,8 +1,10 @@
 # Animals
 
-The animal version of model-maker makes one real animal from a prompt, in one neutral pose, at its true size: "a
-tabby cat", "a hen", "a salmon", "a corn snake", "a ladybird". It is not switched on yet: until it is, a prompt that
-asks for an animal is answered "Animals come in a later release" and nothing is made.
+The animal version of model-maker makes one real four-legged animal from a prompt, in one neutral pose, at its true
+size: "a fox", "a zebra", "a tabby cat". It is on from 0.5.0, on Linux with an NVIDIA card, once
+`./setup.sh --with-animals` has fetched its painter. `MODEL_MAKER_ANIMALS=0` switches it off: then a prompt that asks
+for an animal is answered "Animals come in a later release" and nothing is made. The names it was proven on are in
+[the proof](#the-proof); other four-legged names are made too, without that promise.
 
 ## What the version makes, and what it does not yet
 
@@ -99,3 +101,46 @@ objects version, every object whose name holds an animal's name ("a dog bowl", "
 still made as an object.
 
 If the final count is under the bar on either card, the version is not released, and the set is not made again.
+
+This bar was the first plan. The release was judged instead by the list rule below, fixed on 27 Nov 2026 before
+any proof picture was made: a list of names, each made three times and judged blind, then the listed names made once
+more on a seed never run, on the 16 GB card.
+
+## The proof
+
+![Twelve four-legged animals model-maker made in the proof run, one side view each: a bear, a bison, a cat, a cheetah, a cougar, a cow, a dog, a fox, a goat, a pig, a sheep and a zebra](images/0.5.0/animals.webp)
+
+![The fox from the proof run, turned round in eight steps](images/0.5.0/fox-turntable.webp)
+
+**The list.** 21 names were made three times each (three draws) and judged by two blind judges, with 24 known-bad
+makes mixed in (all 24 judged broken). A name is listed when it worked on at least 2 of its 3 makes. 16 names are
+listed: 13 species, three of them also asked by another word (kitty, puppy, hog). The pug worked 3 of 3 and is not
+listed: breeds are not promised.
+
+**The proof run.** The 16 listed names, made once on a seed never run, judged by two fresh blind judges with the
+known-bad makes mixed in again. The bar, set before the run: works on at least 12 of the 16, and at most 2 made but
+not working. Result: **works on 15 of 16, none made but not working**; the jaguar was refused by the lettering check
+(nothing made); all 24 known-bad makes judged broken.
+
+| Name | The draws: works (of 3) | The proof run |
+|---|---|---|
+| a bear | 3 | works |
+| a bison | 3 | works |
+| a cat (also "a kitty": 2 of 3) | 3 | works (kitty: works) |
+| a cheetah | 2 | works |
+| a cougar | 3 | works |
+| a cow | 3 | works |
+| a dog (also "a puppy": 2 of 3) | 3 | works (puppy: works) |
+| a fox | 3 | works |
+| a goat | 3 | works |
+| a jaguar | 3 | refused (lettering check) |
+| a pig (also "a hog": 3 of 3) | 3 | works (hog: works) |
+| a sheep | 3 | works |
+| a zebra | 3 | works |
+
+Not listed: a bunny 0 of 3, a leopard 0 of 3, a rabbit 0 of 3, a wolf 1 of 3 (made, but wrong or refused); a pug 3 of
+3 (a breed). **Heads** are not promised: in the draws both judges saw a straight head on 34 of 48 working makes of the
+17 names that passed (the 16 and the pug; the cow on 0 of 3), and they agreed on heads only moderately (kappa 0.53).
+
+On a 12 GB card the same 17 names (the 16 and the pug), commit and seed were all made, with the card's use at most
+11,911 MiB of 12,288; they were not judged, so 12 GB is not claimed.
