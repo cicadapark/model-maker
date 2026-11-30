@@ -245,7 +245,9 @@ CI (`.github/workflows/ci.yml`) checks every lock on each push: compiled again i
 wheel for its platform for every package (`locks.py check`); every shared library its wheels bundle is judged by
 `check_licences.py`'s tables, read from the wheels themselves (`locks.py licences`); and pip-audit reads it. On
 GitHub's free Linux, Windows and macOS (Apple Silicon) machines it then installs the lock, runs the licence check,
-the unit tests and the tiny-model smoke test, all on the processor: those machines have no usable card.
+the unit tests and the tiny-model smoke test, all on the processor: those machines have no usable card. Since
+30 November 2026 the macOS machine runs once a day and by hand only, not on each pull request: GitHub had no macOS
+machine free for hours, and the waiting jobs held every pull request.
 
 `setup/tiny_smoke.py` makes one object through every stage on the processor with models built from the real ones'
 configurations shrunk to a few channels and layers, random weights, at 64 pixels (a minute or two, about 2 GB of
