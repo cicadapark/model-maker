@@ -87,6 +87,9 @@ struct Model {
     #[serde(default)]
     gated: bool,
     optional: Option<String>,
+    /// Fetched only when asked for (`setup.sh --with-animals`), never by the setup this window runs.
+    #[serde(default)]
+    on_request: bool,
     #[serde(default)]
     parts: Vec<Part>,
     licence_text: Option<Text>,
@@ -118,12 +121,15 @@ pub struct Licence {
     pub bytes: u64,
 }
 
+/// The models the setup this window runs fetches, as fetch_models.py's `chosen` picks them with nothing asked for:
+/// a part fetched only on request (the animal painter) is left out of the list and of the models' bar.
 pub fn licences(registry: &str) -> Result<Vec<Licence>, String> {
     let read: Registry =
         toml::from_str(registry).map_err(|e| format!("registry/models.toml: {e}"))?;
     Ok(read
         .model
         .into_iter()
+        .filter(|m| !m.on_request)
         .map(|m| Licence {
             bytes: m
                 .parts
@@ -527,12 +533,28 @@ licence_url = "https://example.org/b"
 licence_text = { url = "https://example.org/b/LICENSE.md", sha256 = "x" }
 optional = "question-judge"
 parts = [ { url = "u3", sha256 = "s", size_mb = 7 } ]
+
+[[model]]
+id = "c"
+name = "Model C"
+role = "picture (animals)"
+job = "Paints animals."
+version = "3"
+licence = "Apache-2.0"
+licence_url = "https://example.org/c"
+optional = "animals"
+on_request = true
+parts = [ { url = "u4", sha256 = "s", size_mb = 23000 } ]
 "#;
 
     #[test]
     fn the_licences_are_read_with_their_terms_and_sizes() {
         let read = licences(REGISTRY).unwrap();
-        assert_eq!(read.len(), 2);
+        assert_eq!(
+            read.len(),
+            2,
+            "a part fetched only on request is not listed"
+        );
         assert_eq!(read[0].name, "Model A");
         assert!(read[0].gated && !read[0].optional);
         assert_eq!(
@@ -557,6 +579,10 @@ parts = [ { url = "u3", sha256 = "s", size_mb = 7 } ]
             .all(|l| !l.licence.is_empty() && l.licence_url.starts_with("https://")));
         let all = bytes_wanted(&read);
         assert!(all > 40_000_000_000, "{all}");
+        assert!(
+            read.iter().all(|l| !l.name.starts_with("ERNIE")),
+            "the animal painter is fetched only with --with-animals"
+        );
     }
 
     #[test]
