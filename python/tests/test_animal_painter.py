@@ -353,13 +353,13 @@ class OnEachSystem(unittest.TestCase):
                          {r"C:\work"})
         self.assertEqual((environment["SystemDrive"], environment["PROCESSOR_ARCHITECTURE"]), ("C:", "AMD64"))
         self.assertEqual(environment["CUDA_VISIBLE_DEVICES"], "1")
-        self.assertNotIn("PYTORCH_CUDA_ALLOC_CONF", environment)
+        self.assertEqual(environment["PYTORCH_CUDA_ALLOC_CONF"], "garbage_collection_threshold:0.8")
         self.assertFalse([k for k in environment if k.startswith(("PYTHON", "LD_", "COMSPEC"))])
         self.assertEqual(environment["USERNAME"], "model-maker")  # a fixed name, never the person's
         self.assertTrue(environment["TORCHINDUCTOR_CACHE_DIR"].startswith(r"C:\work"))
         self.assertEqual(set(environment), {"SystemRoot", "SystemDrive", "PATH", "TEMP", "TMP", "USERPROFILE",
                                             "APPDATA", "LOCALAPPDATA", "PROCESSOR_ARCHITECTURE", "USERNAME",
-                                            "TORCHINDUCTOR_CACHE_DIR",
+                                            "TORCHINDUCTOR_CACHE_DIR", "PYTORCH_CUDA_ALLOC_CONF",
                                             "CUDA_VISIBLE_DEVICES", "HF_HOME", "HF_HUB_OFFLINE",
                                             "TRANSFORMERS_OFFLINE", "CUDA_DEVICE_ORDER"})
 

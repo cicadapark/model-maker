@@ -132,11 +132,29 @@ def painter(pipe_class, weights, settings):
     return pipe
 
 
+# Windows only (F-290): PyTorch's allocator there has no expandable segments, and its cache grew past the 12 GB card
+# (reserved 12,746 MiB, allocated 10,309) into Windows' shared GPU memory, which is main memory: a silent spill that
+# made the pictures 1.7-2.5 times slower. A cap on what it may reserve keeps it on the card; a picture that cannot fit
+# then fails with a plain out-of-memory error instead. Linux is untouched.
+WINDOWS_RESERVE_MIB = 11_700
+
+
+def capped_on_windows(torch, windows=os.name == "nt"):
+    """On Windows, the share of the card this process may reserve (WINDOWS_RESERVE_MIB of its memory); None elsewhere."""
+    if not windows or not torch.cuda.is_available():
+        return None
+    total_mib = torch.cuda.get_device_properties(0).total_memory / 2 ** 20
+    fraction = min(1.0, WINDOWS_RESERVE_MIB / total_mib)
+    torch.cuda.set_per_process_memory_fraction(fraction, 0)
+    return round(fraction, 4)
+
+
 def painted(request, out):
     import diffusers
     import torch
     import transformers
 
+    reserve_cap = capped_on_windows(torch)
     settings, weights = request["settings"], request["weights"]
     pipe_class = getattr(diffusers, settings["pipeline"])
     started = time.time()
@@ -166,7 +184,7 @@ def painted(request, out):
             "resident_peak_mb": resident_peak_mb(),
             "versions": {"torch": torch.__version__, "diffusers": diffusers.__version__,
                          "transformers": transformers.__version__},
-            "card": torch.cuda.get_device_name(0)}
+            "card": torch.cuda.get_device_name(0), "reserve_cap_fraction": reserve_cap}
 
 
 PID_FILE = "child.pid"

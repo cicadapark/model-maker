@@ -108,6 +108,31 @@ class ItsMemoryPeak(unittest.TestCase):
         self.assertGreater(peak, 0)
 
 
+class TheWindowsReserveCap(unittest.TestCase):
+    """F-290: on Windows the child caps what PyTorch may reserve on the card; never on Linux."""
+
+    def fake_torch(self, total_mib):
+        calls = []
+        cuda = mock.Mock(is_available=lambda: True,
+                         get_device_properties=lambda index: mock.Mock(total_memory=total_mib * 2 ** 20),
+                         set_per_process_memory_fraction=lambda fraction, index: calls.append((fraction, index)))
+        return mock.Mock(cuda=cuda), calls
+
+    def test_a_12_gb_card_on_windows_is_capped_at_the_reserve(self):
+        torch, calls = self.fake_torch(12_288)
+        fraction = child.capped_on_windows(torch, windows=True)
+        self.assertAlmostEqual(fraction, round(child.WINDOWS_RESERVE_MIB / 12_288, 4))
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][1], 0)
+
+    def test_never_on_linux_and_never_above_the_whole_card(self):
+        torch, calls = self.fake_torch(12_288)
+        self.assertIsNone(child.capped_on_windows(torch, windows=False))
+        self.assertEqual(calls, [])
+        small, _ = self.fake_torch(8_192)
+        self.assertEqual(child.capped_on_windows(small, windows=True), 1.0)
+
+
 class ItsImports(unittest.TestCase):
     def test_it_never_imports_model_maker(self):
         source = open(child.__file__).read()
