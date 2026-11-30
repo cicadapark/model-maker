@@ -1,6 +1,7 @@
 import json
 import os
 import unittest
+from unittest import mock
 
 from model_maker import words
 
@@ -253,11 +254,19 @@ class TheTrialPromptsAreReadAsMeant(unittest.TestCase):
             subject = words.subject_of(prompt)
             self.assertEqual(subject.pair, "", prompt)
             self.assertTrue(subject.not_yet, prompt)
-        # A plural in -ves or -oes that is no known thing is not paired: its one is not sure ("two leaves").
-        for prompt, one in {"two leaves": "a leaf", "two loaves": "a loaf", "two calves": "a calf"}.items():
-            subject = words.subject_of(prompt)
-            self.assertEqual(subject.pair, "", prompt)
-            self.assertEqual(subject.not_yet, words.SEVERAL_THINGS.format(one=one), prompt)
+        # A plural in -ves or -oes that is no known thing is not paired: its one is not sure ("two leaves"). With
+        # animals switched off a calf is no known thing either; switched on (0.5.0's default) it is several animals.
+        with mock.patch.dict(os.environ, {words.ANIMALS_SWITCH: "0"}):
+            for prompt, one in {"two leaves": "a leaf", "two loaves": "a loaf", "two calves": "a calf"}.items():
+                subject = words.subject_of(prompt)
+                self.assertEqual(subject.pair, "", prompt)
+                self.assertEqual(subject.not_yet, words.SEVERAL_THINGS.format(one=one), prompt)
+        with mock.patch.dict(os.environ, {words.ANIMALS_SWITCH: "1"}):
+            for prompt, one in {"two leaves": "a leaf", "two loaves": "a loaf"}.items():
+                self.assertEqual(words.subject_of(prompt).not_yet, words.SEVERAL_THINGS.format(one=one), prompt)
+            subject = words.subject_of("two calves")
+            self.assertEqual(subject.pair, "")
+            self.assertEqual(subject.not_yet, words.SEVERAL_ANIMALS.format(one="a calf"))
 
     def test_a_plural_that_is_no_known_thing_is_made_one_by_the_plain_rules(self):
         expected = {"horses": "horse", "wolves": "wolf", "thieves": "thief", "heroes": "hero", "calves": "calf",

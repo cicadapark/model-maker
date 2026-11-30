@@ -45,7 +45,7 @@ def as_released():
 
 
 def switched_off():
-    return mock.patch.dict(os.environ, {words.ANIMALS_SWITCH: ""})
+    return mock.patch.dict(os.environ, {words.ANIMALS_SWITCH: "0"})
 
 
 def read_group(prompt):
@@ -169,10 +169,14 @@ class SwitchedOffEveryAnimalIsAnsweredAsBefore(unittest.TestCase):
                 self.assertEqual(words.subject_of(prompt).not_yet, words.ANIMALS_LATER, prompt)
 
     def test_the_switch_reads_plain_words(self):
-        for value, on in (("1", True), ("on", True), ("yes", True), ("TRUE", True), ("", False), ("0", False),
-                          ("off", False)):
+        # On from 0.5.0: unset or empty is on; 0, off, no and false switch it off.
+        for value, on in (("1", True), ("on", True), ("yes", True), ("TRUE", True), ("", True), ("0", False),
+                          ("off", False), ("no", False), ("False", False)):
             with mock.patch.dict(os.environ, {words.ANIMALS_SWITCH: value}):
                 self.assertEqual(words.animals_switched_on(), on, value)
+        unset = {name: value for name, value in os.environ.items() if name != words.ANIMALS_SWITCH}
+        with mock.patch.dict(os.environ, unset, clear=True):
+            self.assertTrue(words.animals_switched_on(), "on when the variable is not set at all")
 
     def test_an_objects_picture_words_do_not_change(self):
         for prompt in ("an old looking chair", "a wooden barrel", "an old iron sword"):

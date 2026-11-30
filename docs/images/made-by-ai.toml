@@ -164,3 +164,17 @@ kind = "ai"
 models = "object"
 version = "0.4.0"
 why = "renders of the same 3-D spear's shape from eight sides, without paint: nothing of ours drawn on it"
+
+[[picture]]
+path = "0.5.0/animals.webp"
+kind = "composite"
+models = ["ernie-image-turbo", "birefnet", "triposg", "mv-adapter-ig2mv-sdxl", "sdxl-base-1.0", "sdxl-vae-fp16-fix"]
+version = "0.5.0"
+why = "one side view of each of twelve four-legged animals model-maker made in its proof run on a 16 GB card, our names under them"
+
+[[picture]]
+path = "0.5.0/fox-turntable.webp"
+kind = "ai"
+models = ["ernie-image-turbo", "birefnet", "triposg", "mv-adapter-ig2mv-sdxl", "sdxl-base-1.0", "sdxl-vae-fp16-fix"]
+version = "0.5.0"
+why = "renders of the 3-D fox model-maker made in its proof run on a 16 GB card, from eight sides, painted: nothing of ours drawn on it"

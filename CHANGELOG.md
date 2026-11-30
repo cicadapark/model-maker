@@ -4,6 +4,32 @@ Each version's full note is on its release page (github.com/cicadapark/model-mak
 each are in [`docs/results.md`](docs/results.md), [`docs/objects.md`](docs/objects.md) and
 [`docs/history/`](docs/history/README.md).
 
+## 0.5.0
+
+- **Four-legged animals**: "a fox", "a zebra", "a tabby cat". One animal a prompt, standing in one neutral pose, at its
+  true size, painted by a second picture model (ERNIE-Image-Turbo, Apache-2.0) that `./setup.sh --with-animals` adds (a
+  23 GB download; without it objects are made as before, but for the reading and size changes below). Four pictures are
+  painted and the question judge keeps the best, or refuses the prompt in plain words when no picture reaches its limit.
+  Linux with an NVIDIA card only for now, measured on 16 GB (12 GB is not claimed); other systems answer that animals
+  come later. Birds, fish, snakes, insects and the rest are answered by name ("Birds come later").
+  [`docs/animals.md`](docs/animals.md)
+- The proof, once, on a seed never run before: of the 16 names on the published list (13 species), 15 came out right by
+  two blind judges, none came out wrong, and one (the jaguar) was refused by the lettering check; 24 known-bad makes
+  mixed in were all judged broken. The list and how it was judged are in [`docs/animals.md`](docs/animals.md#the-proof).
+- **Objects read a little differently from 0.4.0**, with animals switched on or off. Of 7,679 prompts read through both
+  versions, about 130 that 0.4.0 made are now read as animals ("a hog", "a salmon", "a northern pike"); about 60 that
+  0.4.0 refused are now made ("a clothes horse"). A bench's size is now 1.5 m (was 0.5 m). With animals on, an object
+  not in the size table has its size asked of the question judge.
+- Animals are on by default; `MODEL_MAKER_ANIMALS=0` switches them off, and then every animal is answered "Animals come
+  in a later release" as in 0.4.0.
+- Setup's model check lets be the hub's own listing of a commit's files (`.cache/huggingface/trees/<commit>.json`),
+  which newer huggingface_hub writes into a model folder; any other file in the hub's cache is checked as before.
+- macOS: setup works again. Since 0.4.0 it refused the Python that uv installed, because uv changes a file inside it;
+  the launcher now downloads the publisher's Python package itself and checks it by its checksum. On macOS
+  model-maker now also reads its own memory use, and the AI judge's server ends when model-maker ends.
+- The window (`model-maker-companion`) no longer lists the animal painter or counts its 23 GB in the models' bar: the
+  setup it runs does not fetch it.
+
 ## 0.4.0
 
 - **Windows is supported**, with an NVIDIA card of 12 GB or more and 32 GB of memory: a one-line install

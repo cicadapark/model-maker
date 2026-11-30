@@ -25,8 +25,8 @@ How it works:
 * [`objects.md`](objects.md): 3-D objects from a prompt, every check and its limit, the marks, thin parts.
 * [`history/`](history/README.md): how each check and limit came to be: what it was measured on, the trials' faults
   and what did not work, dated, one file per topic.
-* [`animals.md`](animals.md): the animal version (not switched on yet): what it makes, the capability set it is judged
-  by, the rules and the bar.
+* [`animals.md`](animals.md): the animal version (four-legged animals, from 0.5.0): what it makes, the capability set it
+  is judged by, the rules, the bar and the proof.
 * [`metrics.md`](metrics.md): the job ledger, what each line holds, and the summary made from it.
 * [`trials/`](trials/): the notes of the release's first two trials, and of the diagnosis of 0.2.0's sealed run: what
   failed, why, and what was decided (the other trials are described in `history/`; their notes are not published).

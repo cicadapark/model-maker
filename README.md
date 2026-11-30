@@ -1,11 +1,13 @@
 # model-maker
 
-Make a 3-D object from a written description. A picture model paints it, a shape model builds it, a
-view model paints it from six sides to fit its shape, and our own tools check it (an optional question judge asks
-whether it is the thing named), bake its texture and write a standard `.glb` file you can open in any 3-D tool. It
-makes furniture, containers, tools, decor, things of today, and things held in the hand such as swords, axes, spears
-and shields; "a pair of boots" is made as one boot and its mirror image. Every object comes with a report of every
-check and a sidecar naming every model used and its licence.
+Make a 3-D object from a written description. A picture model paints it, a shape model builds it, a view model
+paints it from six sides to fit its shape, and our own tools check it (an optional question judge asks whether it is
+the thing named), bake its texture and write a standard `.glb` file you can open in any 3-D tool. It makes
+furniture, containers, tools, decor, things of today, and things held in the hand such as swords, axes, spears and
+shields; "a pair of boots" is made as one boot and its mirror image. From 0.5.0 it also makes four-legged animals
+("a fox", "a zebra"), standing at their true size, on Linux with an NVIDIA card once `./setup.sh --with-animals` has
+added their painter ([`docs/animals.md`](docs/animals.md): the 13 listed species and the proof). Every object comes
+with a report of every check and a sidecar naming every model used and its licence.
 
 See them in 3-D, turned round in your browser: **[Model Maker Studio](https://cicadapark.com/model-maker-studio/)** (cicadapark.com).
 
@@ -45,10 +47,10 @@ The rest, with the setup's times and the recommended tesseract: [`docs/setup.md`
 
 ## What comes next
 
-Animals are next. Two things come later, with no date yet: things that open and shut (a chest's lid, a door, a
-book's cover), and fixing a model after it is made. The plan for a fix, not built yet: you mark the part that is
-wrong, such as a bent chair leg, say what to change, and model-maker remakes that part on your own graphics card.
-A version number is given when a version ships.
+Animals that walk are next: a skeleton fitted to the made animal. Two things come later, with no date yet: things
+that open and shut (a chest's lid, a door, a book's cover), and fixing a model after it is made. The plan for a fix,
+not built yet: you mark the part that is wrong, such as a bent chair leg, say what to change, and model-maker remakes
+that part on your own graphics card. A version number is given when a version ships.
 
 ## More
 
