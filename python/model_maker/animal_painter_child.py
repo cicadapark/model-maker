@@ -181,13 +181,22 @@ def painted(request, out):
         print(json.dumps(made[-1]), flush=True)
     return {"format": FORMAT, "pictures": made, "encode_seconds": round(encode_seconds, 1),
             "load_seconds": round(load_seconds, 1),
-            "resident_peak_mb": resident_peak_mb(),
+            "resident_peak_mb": resident_peak_mb(), "pinned_peak_mb": pinned_peak_mb(torch),
             "versions": {"torch": torch.__version__, "diffusers": diffusers.__version__,
                          "transformers": transformers.__version__},
             "card": torch.cuda.get_device_name(0), "reserve_cap_fraction": reserve_cap}
 
 
 PID_FILE = "child.pid"
+
+
+def pinned_peak_mb(torch):
+    """The most memory of the computer PyTorch's host allocator held page-locked in this process (MiB), or None where
+    this PyTorch does not say. Windows counts it as the process's shared GPU memory (F-292)."""
+    try:
+        return round(torch.cuda.host_memory_stats().get("reserved_bytes.peak", 0) / 2 ** 20)
+    except (AttributeError, RuntimeError):
+        return None
 
 
 class _MemoryCounters(ctypes.Structure):

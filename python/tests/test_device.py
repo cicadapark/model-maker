@@ -339,6 +339,48 @@ def card_before(run):
     return card
 
 
+class WhatIsPageLocked(unittest.TestCase):
+    """F-292: Windows counts page-locked memory as shared GPU memory, so each stage records how much it pinned."""
+
+    def setUp(self):
+        saved = dict(device._PINNED, ranges=dict(device._PINNED["ranges"]))
+        self.addCleanup(device._PINNED.update, saved)
+        device._PINNED.update(ranges={}, now=0, peak=0)
+        allocator = mock.patch.object(device, "_host_allocator", return_value=0)
+        allocator.start()
+        self.addCleanup(allocator.stop)
+
+    def fake_cuda(self, success=True):
+        cudart = mock.Mock()
+        cudart.cudaError.success = 0
+        cudart.cudaHostRegister.return_value = 0 if success else 1
+        return mock.patch.dict(sys.modules, {"torch": mock.Mock(cuda=mock.Mock(cudart=lambda: cudart))})
+
+    def test_locked_ranges_count_until_given_back_and_the_peak_stays(self):
+        with self.fake_cuda():
+            self.assertTrue(device.lock_pages(1000, 3 * 2 ** 20))
+            self.assertTrue(device.lock_pages(9000, 2 ** 20))
+            device.unlock_pages(1000)
+        self.assertEqual((device._PINNED["now"], device.pinned_peak_mb()), (2 ** 20, 4))
+        device.reset_pinned_peak()
+        self.assertEqual(device.pinned_peak_mb(), 1)
+
+    def test_the_host_allocators_peak_is_added(self):
+        device._PINNED.update(peak=2 ** 20)
+        torch = mock.Mock()
+        torch.cuda.host_memory_stats.return_value = {"reserved_bytes.peak": 3 * 2 ** 20}
+        with mock.patch.dict(sys.modules, {"torch": torch}), mock.patch.object(device, "_in_use", return_value="cuda"), \
+                mock.patch.object(device, "_host_allocator", lambda key: 3 * 2 ** 20):
+            self.assertEqual(device.pinned_peak_mb(), 4)
+            device.reset_pinned_peak()
+        torch.cuda.reset_peak_host_memory_stats.assert_called_once_with()
+
+    def test_a_refused_range_is_not_counted(self):
+        with self.fake_cuda(success=False), mock.patch.object(device, "_forget_runtime_error"):
+            self.assertFalse(device.lock_pages(1000, 2 ** 20))
+        self.assertEqual(device.pinned_peak_mb(), 0)
+
+
 class TheWindowsReserveCap(unittest.TestCase):
     """F-291: on Windows the main process caps its card reserve, as the animal painter does; never on Linux."""
 

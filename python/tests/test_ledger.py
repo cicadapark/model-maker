@@ -174,6 +174,21 @@ class Progress(OwnLedger):
         self.assertEqual(row["shape_first_seed"], 2)
         self.assertEqual(row["faults"], [("base level", 1)])
 
+    def test_a_stage_line_says_what_it_page_locked_only_when_it_did(self):
+        job = mock.Mock(name="job")
+        with mock.patch.object(ledger, "about", return_value={"job": "a"}), \
+                mock.patch.object(ledger, "_card_peak_reset"), mock.patch.object(ledger, "_card_peak_mb", return_value=9000):
+            with mock.patch.object(ledger, "_pinned_peak_mb", return_value=6455):
+                with ledger.stage(job, "paint", None):
+                    pass
+            line = ledger.read()[-1]
+            self.assertEqual((line["pinned_peak_mb"], line["pid"]), (6455, os.getpid()))
+            with mock.patch.object(ledger, "_pinned_peak_mb", return_value=0):
+                with ledger.stage(job, "shape", None):
+                    pass
+            self.assertNotIn("pinned_peak_mb", ledger.read()[-1])
+            self.assertNotIn("pid", ledger.read()[-1])
+
     def test_a_stage_s_memory_is_kept_with_its_machine(self):
         ledger.stage_memory("b", "paint", 8, 20190, 3100)
         line = ledger.read()[-1]
