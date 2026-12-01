@@ -241,7 +241,7 @@ compiles each for its platform from Linux), every wheel's sha256 in it:
 | `linux-x86_64-cpu.lock` | Linux without a card | PyTorch's processor build | CI only (the smoke test's Linux leg) |
 | `linux-x86_64-rocm71.lock` | Linux with an AMD card (ROCm 7.1) | PyTorch's ROCm build, triton-rocm 3.6.0; bitsandbytes 0.50.2 | **refused by the licence check**: PyTorch's ROCm build bundles LGPL libraries (libnuma, libelf) and about 45 AMD libraries and kernel files not yet read; never installed |
 
-CI (`.github/workflows/ci.yml`) checks every lock on each push: compiled again it must come out the same, with a
+CI (`.github/workflows/ci.yml`) checks every lock on each pull request and on main: compiled again it must come out the same, with a
 wheel for its platform for every package (`locks.py check`); every shared library its wheels bundle is judged by
 `check_licences.py`'s tables, read from the wheels themselves (`locks.py licences`); and pip-audit reads it. On
 GitHub's free Linux, Windows and macOS (Apple Silicon) machines it then installs the lock, runs the licence check,

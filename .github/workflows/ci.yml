@@ -1,7 +1,10 @@
 name: ci
 
 on:
+  # A push runs CI on main only; a branch with a pull request runs it once, through pull_request (both used to run, so
+  # every commit of a pull request ran twice).
   push:
+    branches: [main]
   pull_request:
   # The platform jobs (the launcher, the three systems, the parity check) run on pull requests, on main and by hand,
   # not on every push to every branch: they take 20 to 35 minutes and, in a private repository, are billed.
@@ -14,6 +17,12 @@ on:
 
 permissions:
   contents: read
+
+# A newer commit on a pull request cancels the run still going for the older one. Every other run (main, the daily
+# run, a run by hand) is a group of its own, so none of them is ever cancelled or held as pending.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
