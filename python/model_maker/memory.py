@@ -142,6 +142,7 @@ def give_back():
 
     from . import device
 
+    device.send_visitors_home()
     gc.collect()
     device.release_cached(host_too=True)
     try:

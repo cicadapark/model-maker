@@ -41,7 +41,9 @@ class Cutter:
         chosen = devices.Device.of(device) if device else devices.current()
         self.device = device or chosen.name
         self.dtype = chosen.dtype("cutter")
-        self.model = BiRefNet.from_pretrained(folder).to(self.device, self.dtype).eval()
+        self.tight = devices.tight_card(chosen)
+        home = "cpu" if self.tight else self.device
+        self.model = BiRefNet.from_pretrained(folder).to(home, self.dtype).eval()
 
     def mask(self, image):
         """Where the object is (bool, the picture's size)."""
@@ -51,7 +53,9 @@ class Cutter:
         small = rgb.resize((SIDE, SIDE), Image.Resampling.BILINEAR)
         x = torch.from_numpy(np.asarray(small, dtype=np.float32) / 255.0).permute(2, 0, 1)
         x = ((x - torch.tensor(MEAN)[:, None, None]) / torch.tensor(STD)[:, None, None])[None]
-        with torch.no_grad():
+        from . import device as devices
+
+        with torch.no_grad(), devices.visiting(self.model, self.device, self.tight):
             found = self.model(x.to(self.device, self.dtype))[-1].sigmoid()[0, 0].float().cpu().numpy()
         found = Image.fromarray((found * 255.0).astype(np.uint8)).resize(rgb.size, Image.Resampling.BILINEAR)
         return np.asarray(found) > THRESHOLD * 255

@@ -381,6 +381,47 @@ class WhatIsPageLocked(unittest.TestCase):
         self.assertEqual(device.pinned_peak_mb(), 0)
 
 
+class SmallModelsVisitTightCards(unittest.TestCase):
+    """F-293: on Windows with a card under 15 GiB the picture stage's small models visit the card for their call only."""
+
+    def card(self, gib, backend="cuda"):
+        chosen = mock.Mock(backend=backend)
+        chosen.total_memory_gib.return_value = gib
+        return chosen
+
+    def test_windows_cards_under_15_gib_are_tight_never_linux(self):
+        self.assertTrue(device.tight_card(self.card(12), windows=True, environ={}))
+        self.assertFalse(device.tight_card(self.card(16), windows=True, environ={}))
+        self.assertFalse(device.tight_card(self.card(12), windows=False, environ={}))
+        self.assertFalse(device.tight_card(self.card(12, "cpu"), windows=True, environ={}))
+
+    def test_the_setting_overrides_both_ways(self):
+        self.assertTrue(device.tight_card(self.card(24), windows=False, environ={"MODEL_MAKER_PICTURE_OFFLOAD": "1"}))
+        self.assertFalse(device.tight_card(self.card(12), windows=True, environ={"MODEL_MAKER_PICTURE_OFFLOAD": "0"}))
+
+    def test_a_visitor_stays_for_its_next_calls_and_goes_home_with_the_others(self):
+        self.addCleanup(device._VISITORS.clear)
+        judge, cutter = mock.Mock(), mock.Mock()
+        for _ in range(3):
+            with device.visiting(judge, "cuda", True):
+                pass
+        with device.visiting(cutter, "cuda", True):
+            pass
+        self.assertEqual((judge.to.call_args_list, cutter.to.call_args_list), ([mock.call("cuda")], [mock.call("cuda")]))
+        with mock.patch.object(device.Device, "empty_cache") as emptied:
+            device.send_visitors_home()
+            device.send_visitors_home()
+        self.assertEqual(judge.to.call_args_list[-1], mock.call("cpu"))
+        self.assertEqual(cutter.to.call_args_list[-1], mock.call("cpu"))
+        emptied.assert_called_once_with()
+
+    def test_without_a_tight_card_the_model_stays(self):
+        model = mock.Mock()
+        with device.visiting(model, "cuda", False):
+            pass
+        model.to.assert_not_called()
+
+
 class TheWindowsReserveCap(unittest.TestCase):
     """F-291: on Windows the main process caps its card reserve, as the animal painter does; never on Linux."""
 

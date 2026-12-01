@@ -57,14 +57,18 @@ class StateJudge:
         # could be judged one way when made and the other way in the regression. The
         # model is 1.6 GB in 32 bits and judges a few pictures a job.
         self.dtype = chosen.dtype("state judge")
-        self.model = SiglipModel.from_pretrained(folder, torch_dtype=self.dtype).to(self.device).eval()
+        self.tight = devices.tight_card(chosen)
+        self.model = SiglipModel.from_pretrained(folder, torch_dtype=self.dtype).to(
+            "cpu" if self.tight else self.device).eval()
         self.tokenizer = GemmaTokenizerFast.from_pretrained(folder)
         self.pixels = PicturePixels(folder)
 
     def features(self, image=None, texts=None):
         import torch
 
-        with torch.no_grad():
+        from . import device as devices
+
+        with torch.no_grad(), devices.visiting(self.model, self.device, self.tight):
             if image is not None:
                 pixels = self.pixels(image)
                 found = self.model.get_image_features(pixel_values=pixels.to(self.device, self.dtype))
@@ -90,6 +94,7 @@ class StateJudge:
     def close(self):
         from . import device as devices
 
+        devices.send_visitors_home()
         del self.model
         devices.Device.of(self.device).empty_cache()
 
