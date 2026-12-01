@@ -14,6 +14,7 @@ card stages only when named, as it is so slow.
 Seeds do not depend on the device: every noise is drawn on the processor and moved over (see paint, shape_net).
 """
 
+import contextlib
 import importlib.metadata
 import importlib.util
 import os
@@ -101,6 +102,52 @@ def current():
         if _CHOSEN.backend == "cuda":
             capped_on_windows()
     return _CHOSEN
+
+
+# F-293: the object picture stage held BiRefNet and SigLIP 2 on the card the whole stage beside FLUX.1, a peak of
+# 11.6 GB on every card; under the Windows cap (11,700 MiB, no expandable segments) a 12 GB card ran out. On Windows
+# with a card under this size they wait in the computer's memory and visit the card for their own call only (the
+# paint stage's threshold, paint.WHOLE_UNET_LEAST_GIB). Linux keeps its path.
+TIGHT_CARD_UNDER_GIB = 15
+
+
+def tight_card(chosen=None, windows=sys.platform == "win32", environ=None):
+    """Whether the picture stage's small models visit the card only for their own call: MODEL_MAKER_PICTURE_OFFLOAD
+    (0 or 1) if set, else on Windows with a CUDA card under TIGHT_CARD_UNDER_GIB; never elsewhere."""
+    environ = os.environ if environ is None else environ
+    named = environ.get("MODEL_MAKER_PICTURE_OFFLOAD")
+    if named in ("0", "1"):
+        return named == "1"
+    if not windows:
+        return False
+    chosen = chosen or current()
+    return chosen.backend == "cuda" and chosen.total_memory_gib() < TIGHT_CARD_UNDER_GIB
+
+
+# The small models now on the card for their calls, sent home together before the painter paints or a stage ends:
+# moving SigLIP 2 (1.6 GB) for each of its calls made the stage 3.3x slower on Linux (route test, 1 Dec 2026).
+_VISITORS = {}
+
+
+@contextlib.contextmanager
+def visiting(model, card, tight):
+    """`model` on `card` for the block when `tight` (it stays there for the next calls, until `send_visitors_home`);
+    otherwise it stays where it is."""
+    if tight and id(model) not in _VISITORS:
+        _VISITORS[id(model)] = (model, card)  # first: a move that fails halfway is still sent home
+        model.to(card)
+    yield model
+
+
+def send_visitors_home():
+    """Every visiting model back in the computer's memory, and each card's cache emptied once."""
+    cards = set()
+    while _VISITORS:
+        model, card = _VISITORS.popitem()[1]
+        model.to("cpu")
+        cards.add(card)
+    for card in cards:
+        Device.of(card).empty_cache()
 
 
 # Windows only (F-291): PyTorch's allocator there has no expandable segments, and Windows' driver lets a process go

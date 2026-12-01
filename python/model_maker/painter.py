@@ -45,6 +45,9 @@ class Painter:
     def paint(self, prompt, seed):
         import torch
 
+        from . import device
+
+        device.send_visitors_home()  # the card's room is FLUX.1's while it paints (F-293)
         return self.pipe(prompt=prompt, max_sequence_length=MOST_TOKENS, num_inference_steps=STEPS,
                          guidance_scale=0.0, height=SIDE, width=SIDE,
                          generator=torch.Generator("cpu").manual_seed(seed)).images[0]
