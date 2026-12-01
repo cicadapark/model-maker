@@ -93,11 +93,39 @@ _CHOSEN = None
 
 
 def current():
-    """The device this process runs its models on, chosen once (`pick`)."""
+    """The device this process runs its models on, chosen once (`pick`); on Windows with an NVIDIA card its reserve is
+    capped then (capped_on_windows)."""
     global _CHOSEN
     if _CHOSEN is None:
         _CHOSEN = pick()
+        if _CHOSEN.backend == "cuda":
+            capped_on_windows()
     return _CHOSEN
+
+
+# Windows only (F-291): PyTorch's allocator there has no expandable segments, and Windows' driver lets a process go
+# past the card into its shared GPU memory (main memory) without an error: the paint stage did, by 1.2 GB, on a 12 GB
+# card. The same cap the animal painter has (animal_painter_child.WINDOWS_RESERVE_MIB): what this process may reserve
+# on the card, and the allocator freeing its cache early. Linux is untouched.
+WINDOWS_RESERVE_MIB = 11_700
+WINDOWS_ALLOC_CONF = "garbage_collection_threshold:0.8"
+
+
+def capped_on_windows(torch=None, windows=sys.platform == "win32", environ=None):
+    """On Windows: the allocator's setting (unless the person set their own) and the share of the card this process
+    may reserve (WINDOWS_RESERVE_MIB of its memory, never above all of it). None elsewhere or without a card."""
+    if not windows:
+        return None
+    environ = os.environ if environ is None else environ
+    environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", WINDOWS_ALLOC_CONF)
+    if torch is None:
+        import torch
+    if not torch.cuda.is_available():
+        return None
+    total_mib = torch.cuda.get_device_properties(0).total_memory / 2 ** 20
+    fraction = min(1.0, WINDOWS_RESERVE_MIB / total_mib)
+    torch.cuda.set_per_process_memory_fraction(fraction, 0)
+    return round(fraction, 4)
 
 
 def forget():

@@ -339,6 +339,53 @@ def card_before(run):
     return card
 
 
+class TheWindowsReserveCap(unittest.TestCase):
+    """F-291: on Windows the main process caps its card reserve, as the animal painter does; never on Linux."""
+
+    def fake_torch(self, total_mib):
+        calls = []
+        cuda = mock.Mock(is_available=lambda: True,
+                         get_device_properties=lambda index: mock.Mock(total_memory=total_mib * 2 ** 20),
+                         set_per_process_memory_fraction=lambda fraction, index: calls.append((fraction, index)))
+        return mock.Mock(cuda=cuda), calls
+
+    def test_on_windows_the_reserve_is_capped_and_the_allocator_set(self):
+        torch, calls = self.fake_torch(12_288)
+        environ = {}
+        fraction = device.capped_on_windows(torch, windows=True, environ=environ)
+        self.assertAlmostEqual(fraction, round(device.WINDOWS_RESERVE_MIB / 12_288, 4))
+        self.assertEqual(calls, [(device.WINDOWS_RESERVE_MIB / 12_288, 0)])
+        self.assertEqual(environ["PYTORCH_CUDA_ALLOC_CONF"], device.WINDOWS_ALLOC_CONF)
+
+    def test_a_persons_own_allocator_setting_is_kept(self):
+        torch, _ = self.fake_torch(12_288)
+        environ = {"PYTORCH_CUDA_ALLOC_CONF": "max_split_size_mb:512"}
+        device.capped_on_windows(torch, windows=True, environ=environ)
+        self.assertEqual(environ["PYTORCH_CUDA_ALLOC_CONF"], "max_split_size_mb:512")
+
+    def test_never_on_linux_and_never_above_the_whole_card(self):
+        torch, calls = self.fake_torch(12_288)
+        environ = {}
+        self.assertIsNone(device.capped_on_windows(torch, windows=False, environ=environ))
+        self.assertEqual((calls, environ), ([], {}))
+        small, _ = self.fake_torch(8_192)
+        self.assertEqual(device.capped_on_windows(small, windows=True, environ={}), 1.0)
+
+    def test_the_choice_of_a_card_caps_it_once(self):
+        device.forget()
+        self.addCleanup(device.forget)
+        with mock.patch.object(device, "pick", return_value=device.Device("cuda")), \
+                mock.patch.object(device, "capped_on_windows") as capped:
+            device.current()
+            device.current()
+        capped.assert_called_once_with()
+        device.forget()
+        with mock.patch.object(device, "pick", return_value=device.Device("cpu")), \
+                mock.patch.object(device, "capped_on_windows") as capped:
+            device.current()
+        capped.assert_not_called()
+
+
 class WhereAnimalsAreMade(unittest.TestCase):
     def test_linux_and_windows_with_an_nvidia_card(self):
         for system in ("linux", "win32"):
