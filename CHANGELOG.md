@@ -4,6 +4,27 @@ Each version's full note is on its release page (github.com/cicadapark/model-mak
 each are in [`docs/results.md`](docs/results.md), [`docs/objects.md`](docs/objects.md) and
 [`docs/history/`](docs/history/README.md).
 
+## 0.5.1
+
+- **Animals on Windows 11** with an NVIDIA card: `model-maker.exe setup --with-animals` sets up the animal painter's
+  own environment (its Windows lock, every wheel by its sum and licence), and the painter runs, is stopped on Cancel or
+  when model-maker ends, and is waited for before the card is used again, as on Linux. The proof, on a 12 GB card in
+  our Windows 11 test machine, against a bar written before the run: a dog, a sheep and a pig pass every check, from
+  the same seeds as on Linux, and their pictures match Linux's (a mean difference of 0.5 to 1.2 in 255); an object, a
+  rusty iron lantern, passes too. An earlier bar missed on the finish stage's time, which came from the test machine's
+  8 threads. Painting and shape took 1.0 to 1.4 times Linux's time there; loading over its file share was slower. That
+  is three animals on one 12 GB card, not the 20-name proof; a 16 GB card on Windows was not measured. On Linux 16 GB
+  stays the measured card for animals.
+- **Staying on the card on Windows.** Windows' driver lets a program go past the card's memory into main memory
+  without an error, only slower. model-maker and the animal painter now cap what PyTorch may reserve on Windows at
+  11,700 MiB, and on a Windows card under 15 GiB the picture stage's cut-out model and picture judge go to the card only
+  while they are used (its peak 11.6 -> 6.8 GB; the pictures are the same). Linux is unchanged: a fox, a zebra and a
+  goat came out with the same seeds, shapes and pictures as with the code before the Windows memory changes.
+- Each stage's record says how much main memory it page-locked for the card, and the animal painter's record its own:
+  Windows counts page-locked memory as "shared GPU memory", so this tells a spill from the offload working as designed.
+- CI runs once per commit of a pull request (it ran twice), and macOS once a day while GitHub has no macOS machine free
+  for pull requests.
+
 ## 0.5.0
 
 - **Four-legged animals**: "a fox", "a zebra", "a tabby cat". One animal a prompt, standing in one neutral pose, at its

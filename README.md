@@ -5,8 +5,8 @@ paints it from six sides to fit its shape, and our own tools check it (an option
 the thing named), bake its texture and write a standard `.glb` file you can open in any 3-D tool. It makes
 furniture, containers, tools, decor, things of today, and things held in the hand such as swords, axes, spears and
 shields; "a pair of boots" is made as one boot and its mirror image. From 0.5.0 it also makes four-legged animals
-("a fox", "a zebra"), standing at their true size, on Linux with an NVIDIA card once `./setup.sh --with-animals` has
-added their painter ([`docs/animals.md`](docs/animals.md): the 13 listed species and the proof). Every object comes
+("a fox", "a zebra"), standing at their true size, on Linux or Windows 11 with an NVIDIA card once their painter is
+added (`./setup.sh --with-animals`; on Windows `model-maker.exe setup --with-animals`) ([`docs/animals.md`](docs/animals.md): the 13 listed species and the proof). Every object comes
 with a report of every check and a sidecar naming every model used and its licence.
 
 See them in 3-D, turned round in your browser: **[Model Maker Studio](https://cicadapark.com/model-maker-studio/)** (cicadapark.com).
@@ -37,7 +37,7 @@ sets up the PC and makes one object ([`docs/companion.md`](docs/companion.md)).
 
 | | |
 |---|---|
-| System | Linux on x86_64 |
+| System | Linux or Windows 11 on x86_64 ([Windows](docs/setup.md#windows): its own install) |
 | Graphics card | NVIDIA, 12 GB or more, a driver with CUDA 12 or newer |
 | Computer's memory | 24 GB or more with a 16 GB card, 32 GB with a 12 GB card (16 GB to try) |
 | Disk | keep 77 GB free |

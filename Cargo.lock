@@ -1718,7 +1718,7 @@ dependencies = [
 
 [[package]]
 name = "model-maker-companion"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "egui",
  "egui-winit",
@@ -1734,7 +1734,7 @@ dependencies = [
 
 [[package]]
 name = "model-maker-launcher"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "clap",
  "ctrlc",
@@ -1750,7 +1750,7 @@ dependencies = [
 
 [[package]]
 name = "model-maker-simplify"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "meshopt",
 ]

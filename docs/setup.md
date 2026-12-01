@@ -261,14 +261,17 @@ with a stand-in that draws one object. Run it with `.venv/bin/python -I setup/ti
 On Windows the program `model-maker.exe` does what setup.sh and the bash `model-maker` do on Linux: `model-maker.exe
 check` shows what the PC has and lacks, `model-maker.exe setup` installs uv, Python, `windows-x86_64-cuda128.lock`,
 the tools and the models into its own folder, and every other command goes to the Python side. Windows 11 with an
-NVIDIA card is supported: objects were made on it with a 12 GB card and pass every check. The published numbers
-(pass counts, times) were measured on Linux.
+NVIDIA card is supported: objects were made on it with a 12 GB card and pass every check, and from 0.5.1 animals too
+(`model-maker.exe setup --with-animals`; a dog, a sheep and a pig from the same seeds as on Linux, with the same
+pictures). The published numbers (pass counts, times) were measured on Linux. While a model is painted, Windows' Task
+Manager shows about 6.4 GB of "shared GPU memory" for model-maker on a 12 GB card: that is the painter's blocks waiting in main memory
+(page-locked for the card), as designed, not the card running out.
 
 The archive also holds `model-maker-companion.exe`, a small window that runs the same setup and makes without a
 terminal ([companion.md](companion.md)).
 
 **The builds are not signed yet.** Each release publishes the archive's SHA-256 in two places on two hosts: the
-release's `SHA256SUMS` and https://cicadapark.com/model-maker/0.5.0/SHA256SUMS (for this version); check it before
+release's `SHA256SUMS` and https://cicadapark.com/model-maker/0.5.1/SHA256SUMS (for this version); check it before
 you run anything. Never switch a protection of Windows off for model-maker.
 
 Three ways to install it, the first one recommended:
@@ -276,17 +279,17 @@ Three ways to install it, the first one recommended:
 1. **The one-line install.** In PowerShell (no administrator rights needed):
 
    ```
-   powershell -ExecutionPolicy Bypass -c "irm https://github.com/cicadapark/model-maker/releases/download/v0.5.0/install.ps1 | iex"
+   powershell -ExecutionPolicy Bypass -c "irm https://github.com/cicadapark/model-maker/releases/download/v0.5.1/install.ps1 | iex"
    ```
 
    `-ExecutionPolicy Bypass` lasts for that one PowerShell only. `install.ps1` is short: read it first. It downloads
    the release's zip, checks its SHA-256 against the sum written in the script **and** the copy on cicadapark.com
-   (https://cicadapark.com/model-maker/0.5.0/SHA256SUMS), refuses if either differs, and unpacks it into `%LOCALAPPDATA%\model-maker\model-maker-<version>` (or under the folder
+   (https://cicadapark.com/model-maker/0.5.1/SHA256SUMS), refuses if either differs, and unpacks it into `%LOCALAPPDATA%\model-maker\model-maker-<version>` (or under the folder
    `MODEL_MAKER_HOME` names). It never replaces an existing install (that folder may hold your models), asks for no
    administrator rights and changes no setting. It prints the next command, `model-maker.exe setup`.
 2. **The plain download.** Download the zip from the release page and check its sum with
    `Get-FileHash -Algorithm SHA256 <the zip>` against both published sums: the release's `SHA256SUMS` and
-   https://cicadapark.com/model-maker/0.5.0/SHA256SUMS. A browser marks the downloaded file as
+   https://cicadapark.com/model-maker/0.5.1/SHA256SUMS. A browser marks the downloaded file as
    from the internet, and Explorer's "Extract all" carries that mark to the program, so Windows shows "Windows
    protected your PC" when it starts: that is the missing signature, said honestly. Choose "More info", check the
    name, and run it only if the sums matched.
@@ -294,6 +297,13 @@ Three ways to install it, the first one recommended:
    about 3.2 GB of downloads together, and the build tools need administrator rights), then
    `cargo build --release -p model-maker-launcher -p model-maker-simplify` and the two programs copied to the
    repository's top folder.
+
+**Updating from an earlier version.** The install never replaces an existing one: the new version goes into its own
+folder (`%LOCALAPPDATA%\model-maker\model-maker-<version>`). Before you run its `model-maker.exe setup`, move the
+`models` folder from the old version's folder into the new one: setup checks every model file against its sum and
+downloads only what is missing or changed. Then run `model-maker.exe setup` (with `--with-animals` if you make
+animals), and delete the old folder once the new one works. On Linux: `git pull` in your checkout, then
+`./setup.sh` again (with the options you used before); the models stay where they are.
 
 **A PC without internet.** `model-maker setup --wheels <folder or http address>` takes the lock's wheels from there
 only, never from the package index; each is still checked against the lock's sums. Without the option, the

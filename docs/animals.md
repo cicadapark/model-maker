@@ -1,8 +1,9 @@
 # Animals
 
 The animal version of model-maker makes one real four-legged animal from a prompt, in one neutral pose, at its true
-size: "a fox", "a zebra", "a tabby cat". It is on from 0.5.0, on Linux with an NVIDIA card, once
-`./setup.sh --with-animals` has fetched its painter. `MODEL_MAKER_ANIMALS=0` switches it off: then a prompt that asks
+size: "a fox", "a zebra", "a tabby cat". It is on from 0.5.0, on Linux with an NVIDIA card (and from 0.5.1 on
+Windows 11 too), once `./setup.sh --with-animals` (on Windows `model-maker.exe setup --with-animals`) has fetched its
+painter. `MODEL_MAKER_ANIMALS=0` switches it off: then a prompt that asks
 for an animal is answered "Animals come in a later release" and nothing is made. The names it was proven on are in
 [the proof](#the-proof); other four-legged names are made too, without that promise.
 
@@ -24,7 +25,8 @@ other open picture models; no model knew the rarest names. Of those we took ERNI
 MiB of 12,288, above our 11,776 limit, so 12 GB is not claimed for animals; they are measured to pass on 16 GB. In a
 batch with objects and animals on a 12 GB card, the objects are made and each animal is refused in plain words (the
 card has about 11,200 MiB free after the objects' pictures, the painter needs 11,900): make animals in their own
-batch there. It needs newer libraries than the pipeline's, so it runs as its own process from its own environment, and the
+batch there. On Windows 11 (0.5.1) a dog, a sheep and a pig were made on a 12 GB card and pass every check, with the
+same pictures as on Linux. It needs newer libraries than the pipeline's, so it runs as its own process from its own environment, and the
 object pipeline is unchanged (an object's pictures, seeds and content credentials are as before; tests say so).
 
 Its pictures are not all right either: the wrong kind of animal (a bee for a wasp, kudu horns on an eland) is kept
