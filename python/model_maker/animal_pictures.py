@@ -189,7 +189,7 @@ def kept_picture(job, pictures, checked, scores, measures, painted_seconds, sett
     passing = {s for s in pictures if checked[s][1].passed}
     seed = chosen(scores, passing=passing)
     child = {key: measures.get(key) for key in ("encode_seconds", "load_seconds", "resident_peak_mb", "versions",
-                                                "card", "wall_seconds")}
+                                                "card", "wall_seconds", "reserve_cap_fraction", "pinned_peak_mb")}
     child["card_allocated_mb"] = max(p["card_allocated_mb"] for p in measures["pictures"])
     child["card_reserved_mb"] = max(p["card_reserved_mb"] for p in measures["pictures"])
     found.update({"tries": len(pictures), "painter": PAINTER_ID, "judge_limit": LIMIT,

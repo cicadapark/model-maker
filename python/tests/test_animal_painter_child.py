@@ -108,6 +108,15 @@ class ItsMemoryPeak(unittest.TestCase):
         self.assertGreater(peak, 0)
 
 
+class WhatThePainterPinned(unittest.TestCase):
+    def test_the_host_allocators_peak_in_mib_or_none(self):
+        torch = mock.Mock()
+        torch.cuda.host_memory_stats.return_value = {"reserved_bytes.peak": 5 * 2 ** 20}
+        self.assertEqual(child.pinned_peak_mb(torch), 5)
+        torch.cuda.host_memory_stats.side_effect = AttributeError
+        self.assertIsNone(child.pinned_peak_mb(torch))
+
+
 class TheWindowsReserveCap(unittest.TestCase):
     """F-290: on Windows the child caps what PyTorch may reserve on the card; never on Linux."""
 

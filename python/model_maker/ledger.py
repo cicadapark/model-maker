@@ -107,12 +107,19 @@ def _card_peak_reset():
     from . import device
 
     device.reset_peak()
+    device.reset_pinned_peak()
 
 
 def _card_peak_mb():
     from . import device
 
     return device.peak_mb()
+
+
+def _pinned_peak_mb():
+    from . import device
+
+    return device.pinned_peak_mb()
 
 
 @contextlib.contextmanager
@@ -131,8 +138,10 @@ def stage(job, name, settings):
     peak = _card_peak_mb()
     if _RUN is not None and peak is not None:
         _RUN["peak_card_mb"] = max(_RUN["peak_card_mb"] or 0, peak)
+    pinned = _pinned_peak_mb()
     append({**about(job, settings), "event": "stage", "stage": name,
-            "seconds": round(time.time() - started - not_its_work, 1), "peak_card_mb": peak, **found})
+            "seconds": round(time.time() - started - not_its_work, 1), "peak_card_mb": peak,
+            **({"pinned_peak_mb": pinned, "pid": os.getpid()} if pinned else {}), **found})
 
 
 def aborted(job, stage_name, error, settings=None, seconds=0.0):

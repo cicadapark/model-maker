@@ -253,6 +253,47 @@ def peak_mb():
 # --- page-locked memory for the copies to an NVIDIA card (paint.BlockOffload, 12 GB cards) ---------------------------
 
 
+# What this process has page-locked (bytes): now, and the most since the last `reset_pinned_peak`. Windows counts
+# page-locked memory as the process's shared GPU memory (F-292), so a stage's record says how much of that it pinned.
+_PINNED = {"ranges": {}, "now": 0, "peak": 0}
+
+
+def _pinned_more(size, pointer=None):
+    if pointer is not None:
+        _PINNED["ranges"][pointer] = size
+    _PINNED["now"] += size
+    _PINNED["peak"] = max(_PINNED["peak"], _PINNED["now"])
+
+
+def pinned_peak_mb():
+    """The most memory this process had page-locked since the last reset (MiB; 0 when none): the ranges `lock_pages`
+    registered, plus the peak of PyTorch's host allocator (`pin_memory`, `pinned_copy`). The two peaks are added, so
+    it is never below the real peak."""
+    return round((_PINNED["peak"] + _host_allocator("reserved_bytes.peak")) / 2 ** 20)
+
+
+def reset_pinned_peak():
+    """The page-locked peak set back to what is page-locked now."""
+    _PINNED["peak"] = _PINNED["now"]
+    torch = sys.modules.get("torch")
+    if _in_use(torch) == "cuda":
+        try:
+            torch.cuda.reset_peak_host_memory_stats()
+        except (AttributeError, RuntimeError):
+            pass
+
+
+def _host_allocator(key):
+    """One of PyTorch's host allocator counts (bytes), 0 where CUDA is not in use or this PyTorch does not say."""
+    torch = sys.modules.get("torch")
+    if _in_use(torch) != "cuda":
+        return 0
+    try:
+        return torch.cuda.host_memory_stats().get(key, 0)
+    except (AttributeError, RuntimeError):
+        return 0
+
+
 def lock_pages(pointer, size):
     """Whether the CUDA runtime page-locked [pointer, pointer + size) for the card's copies (cudaHostRegister)."""
     import torch
@@ -260,6 +301,7 @@ def lock_pages(pointer, size):
     try:
         cudart = torch.cuda.cudart()
         if cudart.cudaHostRegister(pointer, size, 0) == cudart.cudaError.success:
+            _pinned_more(size, pointer)
             return True
     except (AttributeError, RuntimeError):
         return False
@@ -271,6 +313,7 @@ def unlock_pages(pointer):
     import torch
 
     torch.cuda.cudart().cudaHostUnregister(pointer)
+    _PINNED["now"] -= _PINNED["ranges"].pop(pointer, 0)
 
 
 def wait_for_card_copies():
@@ -282,7 +325,8 @@ def wait_for_card_copies():
 
 
 def pinned_copy(tensor):
-    """The tensor in pinned memory of the computer, alone (where a whole block's buffer could not be page-locked)."""
+    """The tensor in pinned memory of the computer, alone (where a whole block's buffer could not be page-locked;
+    PyTorch's host allocator holds it, counted by `pinned_peak_mb`)."""
     return tensor.to("cpu").pin_memory()
 
 
