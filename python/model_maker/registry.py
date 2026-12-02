@@ -60,6 +60,15 @@ class RefusedFile(Exception):
     pass
 
 
+def _key_of(path):
+    from . import verified_record
+
+    try:
+        return verified_record.file_key(path)
+    except OSError:
+        return None
+
+
 # A command that needs a model not downloaded here stops with this code (EX_TEMPFAIL), so a caller can tell "not
 # available here" from "the files made it fail" (a program that calls model-maker can wait, then try again).
 MODEL_MISSING_EXIT = 75
@@ -144,10 +153,11 @@ def refuse_unlisted(model_id, folder, path=REGISTRY):
         pass
 
 
-def verify_folder(model_id, folder, path=REGISTRY, checked=None):
+def verify_folder(model_id, folder, path=REGISTRY, checked=None, record=None):
     """Every listed file in the folder matches its sum; no unlisted code or configuration (a cached `.pyc` is removed
-    first: `without_bytecode`). `checked` (a set) skips files already checked this run. Returns how many files were
-    checked."""
+    first: `without_bytecode`). `checked` (a set) skips files already checked this run; `record` (a
+    verified_record.Record) skips files summed before and unchanged since, and keeps those summed now. Returns how
+    many files were checked."""
     sums = listed_sums(model_id, path)
     without_bytecode(folder)
     present = 0
@@ -157,8 +167,15 @@ def verify_folder(model_id, folder, path=REGISTRY, checked=None):
         present += 1
         if checked is not None and file_path in checked:
             continue
+        if record is not None and record.holds(file_path, listed):
+            if checked is not None:
+                checked.add(file_path)
+            continue
+        key_before = _key_of(file_path) if record is not None else None
         if sha256_of(file_path) != listed:
             raise RefusedFile(f"{file_path}: its sha256 is not the registry's; refusing to load it")
+        if record is not None and key_before is not None:
+            record.remember(file_path, listed, key_before)
         if checked is not None:
             checked.add(file_path)
     if present == 0:

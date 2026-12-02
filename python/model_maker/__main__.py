@@ -63,6 +63,9 @@ def common(parser):
                         "./sources)")
     parser.add_argument("--tries", type=int, default=pipeline.DEFAULT_TRIES, help="pictures painted per round")
     parser.add_argument("--texture", type=int, default=pipeline.DEFAULT_TEXTURE, help="the texture's side in texels")
+    parser.add_argument("--verify-full", action="store_true",
+                        help="sum every model file again, not only those changed since they were last summed "
+                             "(also MODEL_MAKER_VERIFY=full)")
     parser.add_argument("--no-verify", action="store_true",
                         help="skip the models' sha256 check (it was done before); unlisted code and "
                              "configurations are still refused")
@@ -113,7 +116,8 @@ def settings_of(args):
     # own defaults: they are not in the job folder's hash, so as options a second run with another value found its
     # stages done and returned the first object. The trials and `reproduce` set them in Python.
     return pipeline.Settings(models=args.models, sources=args.sources, tries=args.tries, texture=args.texture,
-                             verify=not args.no_verify, require_lettering=args.require_lettering,
+                             verify=not args.no_verify, verify_full=getattr(args, "verify_full", False),
+                             require_lettering=args.require_lettering,
                              require_question_judge=args.require_question_judge, attempt=args.attempt)
 
 

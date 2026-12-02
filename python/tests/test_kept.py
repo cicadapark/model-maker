@@ -102,7 +102,7 @@ class RealAccessors(unittest.TestCase):
                    mock.patch.object(paint, "ViewPainter", StandIn), mock.patch.object(touch_up, "Inpainter", StandIn),
                    mock.patch.object(shape_net, "kept_models", lambda dtype: shape_net._KEPT.setdefault("k", 1)),
                    mock.patch.object(registry, "verify_folder",
-                                     lambda model_id, folder, checked=None: self.checks.append((folder, checked)))]
+                                     lambda model_id, folder, checked=None, record=None: self.checks.append((folder, checked)))]
         for patch in patches:
             patch.start()
             self.addCleanup(patch.stop)
