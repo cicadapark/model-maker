@@ -338,6 +338,15 @@ Before MV-Adapter's code is imported, its checkout is checked to be at the regis
 changed or added. `--no-verify` skips reading the files for their sums only: the folders are still walked, and what
 the registry does not list is still refused (0.3.1).
 
+From 0.5.2 a file whose sum matched once is not read again while it stays the same file: a record in your own state
+folder (`~/.local/state/model-maker/verified.json`, on Windows `%LOCALAPPDATA%\model-maker\verified.json`) keeps each
+checked file's sum with its size, change time, device and file id (and on Linux and macOS its status-change time), and
+a later run reads a file again when any of them differs or the record is over 30 days old. A file changed so that its
+size and change time look the same is still caught on Linux and macOS; on Windows only after 30 days, so
+`--verify-full` (or `MODEL_MAKER_VERIFY=full`) reads every file again. A cold make saves about 2.5 minutes on a
+slower disk (measured on a laptop) and 16 to 31 seconds on a fast one (a fox and a lantern). The record lives with you, never in the models'
+folder.
+
 ## Without a card
 
 The checks, the bake, the export and the report run on any computer:

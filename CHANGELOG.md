@@ -4,6 +4,18 @@ Each version's full note is on its release page (github.com/cicadapark/model-mak
 each are in [`docs/results.md`](docs/results.md), [`docs/objects.md`](docs/objects.md) and
 [`docs/history/`](docs/history/README.md).
 
+## 0.5.2
+
+- **Faster cold starts on slower disks.** A model file whose sum matched once is not read again while it stays the same
+  file (a record in your own state folder; [docs/objects.md](docs/objects.md)). "a fox" made three times in a row on a
+  laptop's 16 GB card: 865 s with every sum read, 830 s while the record was filled, 682 s with it (the sums took
+  137-142 s, then none). On a build machine's fast disk it was 16 to 31 s (a fox and a lantern). Every output stays the same: on our 25 references every check value and all 644 view and
+  report pictures were identical with and without the record. `--verify-full` (or `MODEL_MAKER_VERIFY=full`) reads
+  every file again.
+- **Where the time goes.** The ledger's load line now says how long the stage's model files took to check, and the
+  animal painter's own check gets a line. `MODEL_MAKER_TIMES=1` puts the time since the start before every progress
+  line; it is off by default, so programs that read the lines see them as before.
+
 ## 0.5.1
 
 - **Animals on Windows 11** with an NVIDIA card: `model-maker.exe setup --with-animals` sets up the animal painter's
