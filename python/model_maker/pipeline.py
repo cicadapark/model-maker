@@ -48,8 +48,8 @@ DEFAULT_TEXTURE = 2048
 
 class Settings:
     def __init__(self, models=None, sources=None, tries=DEFAULT_TRIES, shape_tries=DEFAULT_SHAPE_TRIES,
-                 triangles=DEFAULT_TRIANGLES, texture=DEFAULT_TEXTURE, verify=True, lead=words.DEFAULT_LEAD,
-                 paint_steps=None, picture_rounds=MOST_PICTURE_ROUNDS, touch_up_views=None, touch_up_strength=None,
+                 triangles=DEFAULT_TRIANGLES, texture=DEFAULT_TEXTURE, verify=True, verify_full=False,
+                 lead=words.DEFAULT_LEAD, paint_steps=None, picture_rounds=MOST_PICTURE_ROUNDS, touch_up_views=None, touch_up_strength=None,
                  require_lettering=False, require_question_judge=False, attempt=0):
         from .paint import STEPS
         from .touch_up import MOST_VIEWS, STRENGTH
@@ -73,6 +73,12 @@ class Settings:
         # painted from seeds after every seed the attempts before it used, so a refused object made again is new.
         self.attempt = attempt
         self.checked = set()
+        # The kept record of files summed before (verified_record.py): none with --verify-full or MODEL_MAKER_VERIFY=full,
+        # which sum every file again (the next run without it fills the record again).
+        from . import verified_record
+
+        self.verify_full = verify_full or verified_record.full_wanted()
+        self.record = None if self.verify_full or not verify else verified_record.Record()
 
     def folder(self, name):
         return os.path.join(self.models, MODEL_FOLDERS[name])
@@ -83,9 +89,12 @@ class Settings:
         check (`--no-verify`), unlisted code in them is still refused."""
         for name in names:
             if self.verify:
-                registry.verify_folder(model_id, self.folder(name), checked=self.checked if checked is None else checked)
+                registry.verify_folder(model_id, self.folder(name), checked=self.checked if checked is None else checked,
+                                       record=self.record)
             else:
                 registry.refuse_unlisted(model_id, self.folder(name))
+        if self.record is not None:
+            self.record.save()
         return [self.folder(name) for name in names]
 
 

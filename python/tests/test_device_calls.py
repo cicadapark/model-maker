@@ -184,7 +184,7 @@ class OnCudaAsBefore(unittest.TestCase):
         asked = []
         with mock.patch.object(device, "current", lambda: device.Device("cuda")), \
                 mock.patch.object(shape_net, "kept_models", lambda dtype: asked.append(dtype)), \
-                mock.patch.object(registry, "verify_folder", lambda model_id, folder, checked=None: None), \
+                mock.patch.object(registry, "verify_folder", lambda model_id, folder, checked=None, record=None: None), \
                 mock.patch.dict(os.environ):
             kept.Kept().shape_models(pipeline.Settings(models="models", sources="sources", verify=True))
         self.assertEqual(asked, [torch.float16])
