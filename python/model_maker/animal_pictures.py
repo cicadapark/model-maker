@@ -19,7 +19,7 @@ import time
 import numpy as np
 from PIL import Image
 
-from . import animal_painter, credentials, question_judge, registry, words
+from . import animal_painter, credentials, ledger, question_judge, registry, words
 
 PAINTER_ID = credentials.ANIMAL_PAINTER
 LIMIT = 0.90
@@ -83,6 +83,7 @@ def stage(todo, settings, report, kept, keep_going, root=None, judge_class=None,
             refused(job, NEEDS_JUDGE, report)
         return
     kept.closed("picture painter")
+    checking = time.time()
     try:
         weights = settings.verified(PAINTER_ID, PAINTER_ID, checked=kept.checked)[0]
     except (registry.RefusedFile, OSError) as error:  # a missing or changed file: said once for every animal job
@@ -90,6 +91,8 @@ def stage(todo, settings, report, kept, keep_going, root=None, judge_class=None,
             refused(job, "Animals are not set up: run ./setup.sh --with-animals "
                          f"({type(error).__name__}: {str(error)[:200]})", report)
         return
+    # The painter's 22 GiB checked before its process starts, under no other clock.
+    ledger.loaded("animal painter's files checked", 0.0, time.time() - checking)
     asked = []
     for job in todo:
         picture_words = words.picture_prompt(job.subject, settings.lead)

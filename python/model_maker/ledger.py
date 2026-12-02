@@ -157,10 +157,14 @@ def stage_memory(batch, stage_name, jobs, peak_ram_mb, held_ram_mb):
             "held_ram_mb": held_ram_mb, "machine": machine()})
 
 
-def loaded(stage_name, seconds):
+def loaded(stage_name, seconds, checked_seconds=None):
+    """A stage's models loaded in `seconds`; `checked_seconds`: the time their files' sums were checked before, which
+    the load's seconds do not hold (a cold run's checks were under no clock before)."""
     if _RUN is not None:
         _RUN["load_seconds"] += seconds
-    append({"event": "load", "stage": stage_name, "seconds": round(seconds, 1), "machine": machine()})
+    append({"event": "load", "stage": stage_name, "seconds": round(seconds, 1),
+            **({"checked_seconds": round(checked_seconds, 1)} if checked_seconds is not None else {}),
+            "machine": machine()})
 
 
 def run_began(jobs, warm=False):
