@@ -174,6 +174,13 @@ class Progress(OwnLedger):
         self.assertEqual(row["shape_first_seed"], 2)
         self.assertEqual(row["faults"], [("base level", 1)])
 
+    def test_a_load_line_carries_the_check_time_when_given(self):
+        ledger.loaded("paint", 13.7, 21.04)
+        line = ledger.read()[-1]
+        self.assertEqual((line["event"], line["seconds"], line["checked_seconds"]), ("load", 13.7, 21.0))
+        ledger.loaded("shape", 9.7)
+        self.assertNotIn("checked_seconds", ledger.read()[-1])
+
     def test_a_stage_line_says_what_it_page_locked_only_when_it_did(self):
         job = mock.Mock(name="job")
         with mock.patch.object(ledger, "about", return_value={"job": "a"}), \

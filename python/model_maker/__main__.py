@@ -117,7 +117,15 @@ def settings_of(args):
                              require_question_judge=args.require_question_judge, attempt=args.attempt)
 
 
+# Where a make's time goes: MODEL_MAKER_TIMES=1 puts the time since the command started before each line, so
+# time no stage clock holds can be read from the log. Off by default: the lines stay as programs reading them expect.
+_STARTED = time.monotonic()
+
+
 def report(line):
+    if os.environ.get("MODEL_MAKER_TIMES") == "1":
+        elapsed = time.monotonic() - _STARTED
+        line = f"[{int(elapsed // 60):02d}:{elapsed % 60:04.1f}] {line}"
     print(line, flush=True)
 
 

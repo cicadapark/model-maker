@@ -5,6 +5,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 import numpy as np
 from PIL import Image
@@ -28,6 +29,23 @@ def made_up_job(folder, prompt, corners, triangles):
                         cloud_points=cloud[0], cloud_normals=cloud[1], cloud_colours=cloud[2])
     return job
 
+
+
+class TheReportsTimes(unittest.TestCase):
+    """MODEL_MAKER_TIMES=1 puts the time since the start before each line; without it the lines are as before."""
+
+    def said(self, environ):
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, environ, clear=False), contextlib.redirect_stdout(out), \
+                mock.patch.object(command.time, "monotonic", return_value=command._STARTED + 75.25):
+            command.report("shape model loaded in 10 s")
+        return out.getvalue()
+
+    def test_with_the_setting_each_line_says_when(self):
+        self.assertEqual(self.said({"MODEL_MAKER_TIMES": "1"}), "[01:15.2] shape model loaded in 10 s\n")
+
+    def test_without_it_the_line_is_unchanged(self):
+        self.assertEqual(self.said({"MODEL_MAKER_TIMES": "0"}), "shape model loaded in 10 s\n")
 
 class Batch(unittest.TestCase):
     def test_a_batch_skips_the_stages_done_and_writes_a_time_per_object(self):

@@ -257,7 +257,7 @@ def loaded(models, stage, what, report):
     nothing (docs/metrics.md)."""
     if models.loaded_any:
         report(f"{what} loaded in {models.loaded_seconds:.0f} s")
-        ledger.loaded(stage, models.loaded_seconds)
+        ledger.loaded(stage, models.loaded_seconds, models.checked_seconds)
 
 
 def set_aside(job, stage, error, report):
