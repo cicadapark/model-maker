@@ -271,7 +271,7 @@ The archive also holds `model-maker-companion.exe`, a small window that runs the
 terminal ([companion.md](companion.md)).
 
 **The builds are not signed yet.** Each release publishes the archive's SHA-256 in two places on two hosts: the
-release's `SHA256SUMS` and https://cicadapark.com/model-maker/0.5.2/SHA256SUMS (for this version); check it before
+release's `SHA256SUMS` and https://cicadapark.com/model-maker/0.5.3/SHA256SUMS (for this version); check it before
 you run anything. Never switch a protection of Windows off for model-maker.
 
 Three ways to install it, the first one recommended:
@@ -279,17 +279,17 @@ Three ways to install it, the first one recommended:
 1. **The one-line install.** In PowerShell (no administrator rights needed):
 
    ```
-   powershell -ExecutionPolicy Bypass -c "irm https://github.com/cicadapark/model-maker/releases/download/v0.5.2/install.ps1 | iex"
+   powershell -ExecutionPolicy Bypass -c "irm https://github.com/cicadapark/model-maker/releases/download/v0.5.3/install.ps1 | iex"
    ```
 
    `-ExecutionPolicy Bypass` lasts for that one PowerShell only. `install.ps1` is short: read it first. It downloads
    the release's zip, checks its SHA-256 against the sum written in the script **and** the copy on cicadapark.com
-   (https://cicadapark.com/model-maker/0.5.2/SHA256SUMS), refuses if either differs, and unpacks it into `%LOCALAPPDATA%\model-maker\model-maker-<version>` (or under the folder
+   (https://cicadapark.com/model-maker/0.5.3/SHA256SUMS), refuses if either differs, and unpacks it into `%LOCALAPPDATA%\model-maker\model-maker-<version>` (or under the folder
    `MODEL_MAKER_HOME` names). It never replaces an existing install (that folder may hold your models), asks for no
    administrator rights and changes no setting. It prints the next command, `model-maker.exe setup`.
 2. **The plain download.** Download the zip from the release page and check its sum with
    `Get-FileHash -Algorithm SHA256 <the zip>` against both published sums: the release's `SHA256SUMS` and
-   https://cicadapark.com/model-maker/0.5.2/SHA256SUMS. A browser marks the downloaded file as
+   https://cicadapark.com/model-maker/0.5.3/SHA256SUMS. A browser marks the downloaded file as
    from the internet, and Explorer's "Extract all" carries that mark to the program, so Windows shows "Windows
    protected your PC" when it starts: that is the missing signature, said honestly. Choose "More info", check the
    name, and run it only if the sums matched.
