@@ -138,6 +138,15 @@ def reference(picture_rgb, mask):
 PINNED_ALIGN = 64
 
 
+def chunk_feed_forward_per_view(unet):
+    """The view painter's feed-forward layers run one view at a time (0.5.3). Until 0.5.2 they ran one token at a
+    time (dim 1), which buys no card memory over this and takes about twice as long; the sums run in another order,
+    so the same seed paints slightly different pictures than 0.5.2 (F-297, F-315, F-330)."""
+    for block in unet.modules():
+        if hasattr(block, "set_chunk_feed_forward"):
+            block.set_chunk_feed_forward(chunk_size=1, dim=0)
+
+
 class BlockOffload:
     """A model's blocks on the card only while each runs, the rest of the time in pinned memory of the computer:
     block-level offloading, as later diffusers releases do it (their group offloading); torch.nn's hooks bring each
@@ -291,12 +300,8 @@ class ViewPainter:
         pipe.load_custom_adapter(adapter_dir, weight_name="mvadapter_ig2mv_sdxl.safetensors")
         pipe.to(device="cpu", dtype=self.dtype)
         pipe.cond_encoder.to(device="cpu", dtype=self.dtype)
-        # The feed-forward layers in chunks (the same sums in smaller pieces) and the views decoded one at a time:
-        # it fits a 16 GB card another program holds a little of.
-        for block in pipe.unet.modules():
-            if hasattr(block, "set_chunk_feed_forward"):
-                block.set_chunk_feed_forward(chunk_size=1, dim=1)
-        pipe.vae.enable_slicing()
+        chunk_feed_forward_per_view(pipe.unet)
+        pipe.vae.enable_slicing()  # the views decoded one at a time
         self.pipe = pipe
         self.offload = None
         if offload_wanted(self.device):
