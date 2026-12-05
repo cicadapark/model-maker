@@ -1,5 +1,36 @@
 # Results, limits and what is not here yet
 
+## 0.5.3: the paint stage in about half the time, the same objects up to the paint
+
+The view painter's feed-forward layers ran in chunks of one token (since 0.3, to fit a 16 GB card another program holds
+a little of); 0.5.3 runs them one view at a time. The sums are the same but added in another order, so a painted
+texture can differ slightly from 0.5.2's at the same seed.
+
+Speed was measured with "a fox" made cold (the record of checked files already filled) four times back to back on one
+card the same hour: 0.5.2, 0.5.3, 0.5.2, 0.5.3. The 12 GB card ran at 130 W the whole time; the laptop's 16 GB card
+does not report its power limit, and its draw topped out at about 150 W in every make.
+
+| "a fox", cold, made in turn | 12 GB card | 16 GB laptop card |
+|---|---|---|
+| paint stage, 0.5.2 -> 0.5.3 | 310 / 313 s -> 163 / 165 s | 357 / 371 s -> 158 / 158 s |
+| whole make, 0.5.2 -> 0.5.3 | 765 / 727 s -> 605 / 575 s | 818 / 834 s -> 618 / 623 s |
+
+Memory on the 16 GB card was measured in a separate run: "a laptop" painted and finished four times in turn. A version's
+own peak is the card's peak during its make minus what the card held just before it: 0.5.2's was 14,311 MiB both times,
+0.5.3's 14,281 and 14,283; the laptop's desktop holds up to about 1.1 GB of that card besides. On the 12 GB card the
+card peaked at 11,869 MiB in every make, during the picture stage; the paint stage held 10,067 MiB with 0.5.2 and 10,035
+with 0.5.3.
+
+The output was compared with 0.5.1's stored results on our references (25 on a 12 GB card, 27 on a 16 GB card):
+
+| | 12 GB card | 16 GB laptop card |
+|---|---|---|
+| pictures, cut-outs, shapes, seeds | all equal | all equal |
+| verdicts and judge answers | all equal | all equal |
+| painted share of the surface | at most 0.14 points apart | at most 0.16 points apart |
+
+One note that has counted toward nothing since 0.3.0 ("fill matches the paint round it") changed on 3 of the 52.
+
 ## 0.3.4: the 12 GB card's painter holds less memory, the same objects
 
 On a card under 15 GB the view painter's UNet blocks wait in pinned memory of the computer and come onto the card one
