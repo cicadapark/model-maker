@@ -4,6 +4,23 @@ Each version's full note is on its release page (github.com/cicadapark/model-mak
 each are in [`docs/results.md`](docs/results.md), [`docs/objects.md`](docs/objects.md) and
 [`docs/history/`](docs/history/README.md).
 
+## 0.5.3
+
+- **The paint stage takes about half the time.** The view painter's feed-forward layers now run one view at a time
+  instead of one token at a time. "a fox", made cold (the record of checked files already filled) with 0.5.2 and 0.5.3
+  in turn on the same card the same hour: on a laptop's 16 GB card the paint stage took 357 and 371 s with 0.5.2, 158 s
+  both times with 0.5.3, and the whole make 618 and 623 s against 818 and 834 s; on a 12 GB card the paint stage took
+  310 and 313 s with 0.5.2, 163 and 165 s with 0.5.3, and the whole make 605 and 575 s against 765 and 727 s.
+- **Card memory no higher than 0.5.2's.** Painting and finishing "a laptop" four times in turn on the 16 GB card,
+  0.5.3's own peak was 14,281 and 14,283 MiB against 0.5.2's 14,311 both times; on the 12 GB card the card peaked at
+  11,869 MiB in every fox make, in the picture stage (the paint stage held 10,067 MiB with 0.5.2 and 10,035 with 0.5.3).
+- **What changes in the output.** On our references (25 on a 12 GB card, 27 on a 16 GB card, against 0.5.1's stored
+  results) every picture, cut-out, shape and seed before the paint stage is the same, and so is every verdict and every
+  judge's answer. The paint stage adds the same sums in another order, so the same seed paints a slightly different
+  texture: the painted share of the surface moved by at most 0.16 points, and one note that counts toward nothing ("fill
+  matches the paint round it") changed on 3 of the 52.
+- On Windows 11 with a 12 GB card a dog passes every check; the painter's peak was 11,289 MiB, under its 11,700 MiB cap.
+
 ## 0.5.2
 
 - **Faster cold starts on slower disks.** A model file whose sum matched once is not read again while it stays the same
