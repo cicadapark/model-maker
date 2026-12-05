@@ -59,7 +59,8 @@ PAINTERS = (OBJECT_PAINTER, ANIMAL_PAINTER)
 REPORT_KINDS = {"picture-cut": (TRAINED, CUT_OUT_MODELS), "picture": (TRAINED, PICTURE_MODELS),
                 "try-": (TRAINED, PICTURE_MODELS), "views-": (TRAINED, OBJECT_MODELS),
                 "turntable": (TRAINED, OBJECT_MODELS), "bare": (TRAINED, SHAPE_MODELS),
-                "outline": (COMPOSITE, SHAPE_MODELS)}
+                "outline": (COMPOSITE, SHAPE_MODELS), "skeleton": (COMPOSITE, SHAPE_MODELS),
+                "head-above": (COMPOSITE, SHAPE_MODELS)}
 REPORT_OTHER = (COMPOSITE, OBJECT_MODELS)
 
 KEY_VARIABLE = "MODEL_MAKER_SIGNING_KEY"
