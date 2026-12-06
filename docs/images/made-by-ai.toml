@@ -178,3 +178,17 @@ kind = "ai"
 models = ["ernie-image-turbo", "birefnet", "triposg", "mv-adapter-ig2mv-sdxl", "sdxl-base-1.0", "sdxl-vae-fp16-fix"]
 version = "0.5.0"
 why = "renders of the 3-D fox model-maker made in its proof run on a 16 GB card, from eight sides, painted: nothing of ours drawn on it"
+
+[[picture]]
+path = "0.6.0/fox-skeleton.webp"
+kind = "composite"
+models = ["ernie-image-turbo", "birefnet", "triposg", "mv-adapter-ig2mv-sdxl", "sdxl-base-1.0", "sdxl-vae-fp16-fix"]
+version = "0.6.0"
+why = "the x-ray from a 0.6.0 fox's report: the 3-D fox model-maker made, faded, from the side, an end and above, with the skeleton our code placed drawn over it"
+
+[[picture]]
+path = "0.6.0/fox-head-above.webp"
+kind = "composite"
+models = ["ernie-image-turbo", "birefnet", "triposg", "mv-adapter-ig2mv-sdxl", "sdxl-base-1.0", "sdxl-vae-fp16-fix"]
+version = "0.6.0"
+why = "the same fox seen from above, faded, with the body's middle line (blue) and the head's (red) our code drew"

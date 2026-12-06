@@ -34,7 +34,8 @@ against the picture, the paint, and each check's value against its limit.
 For each object, in its own folder, `made/<name>-<id>/` (`--out DIR` chooses another folder): its `.glb` (open it in
 any 3-D tool or game engine), its sidecar (`<name>.provenance.json`: the prompt, every model used with its version and
 licence, the seeds, every check) and its report (`report/report.html`: every check, measured, with the pictures it was
-judged by).
+judged by). A four-legged animal also gets `<name>.skeleton.json`, a preview skeleton
+with its fit in % (or the reason none was placed), shown in its report too ([animals](animals.md#the-skeleton-preview)).
 
 ## What is here
 
