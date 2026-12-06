@@ -4,6 +4,23 @@ Each version's full note is on its release page (github.com/cicadapark/model-mak
 each are in [`docs/results.md`](docs/results.md), [`docs/objects.md`](docs/objects.md) and
 [`docs/history/`](docs/history/README.md).
 
+## 0.6.0
+
+- **A skeleton section in every four-legged animal's report (preview).** The finish stage places a skeleton of 19 joints by
+  reading the animal's side outline, measures how well it sits inside the body (the fit in %, whole and per bone) and
+  adds a section to the report: the x-ray from the side, an end and above, the fit, the joints the outline did not
+  show, and the head seen from above with the body's middle line and the head's, so you can see whether the head is
+  turned. The skeleton is written beside the `.glb`, in `<name>.skeleton.json` (joint names, parents, rest positions,
+  the fit). The `.glb` is the same as 0.5.3's: no joints, weights or clips. Walking comes later.
+- **Tried on 195 animals made before.** 194 got a skeleton; one bear was refused ("its front and hind feet cannot be
+  told apart") and its report says so in those words. The fit's median was 68.2 %, the lowest 59.1 %. On 147 of the
+  194 at least one joint (most often a lower front leg, a foot or the head) was not read from the outline; it is placed by
+  the body's usual proportions and the report names it. The step took 8 s and 0.3 GB of memory on the CPU per animal.
+- **The rest of each make is as before.** On 13 animals and 3 objects finished again from their stored paint, every verdict equalled
+  its record and the objects got no skeleton section. The step loads no model and runs after the card stages: a fox
+  made with 0.6.0 peaked at 11,869 MiB on a 12 GB card, as with 0.5.3, and at 14,245 MiB of its own on a laptop's 16 GB
+  card.
+
 ## 0.5.3
 
 - **The paint stage takes about half the time.** The view painter's feed-forward layers now run one view at a time
