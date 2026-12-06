@@ -20,6 +20,8 @@ each are in [`docs/results.md`](docs/results.md), [`docs/objects.md`](docs/objec
   its record and the objects got no skeleton section. The step loads no model and runs after the card stages: a fox
   made with 0.6.0 peaked at 11,869 MiB on a 12 GB card, as with 0.5.3, and at 14,245 MiB of its own on a laptop's 16 GB
   card.
+- **filelock 4.3.3** in every environment's lock. 4.2.10, which 0.5.3 installs, has 30 published advisories, fixed from
+  4.3.0; most of them need another account that can write to the lock's folder. No other package changed.
 
 ## 0.5.3
 
