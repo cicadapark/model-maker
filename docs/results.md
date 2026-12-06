@@ -1,5 +1,31 @@
 # Results, limits and what is not here yet
 
+## 0.6.0: a preview skeleton in each four-legged animal's report
+
+The finish stage places a skeleton by reading the animal's side outline and measures its fit
+([animals](animals.md#the-skeleton-preview)). It was run on the 195 animals of 13 kinds we had made for testing, one CPU core each:
+
+| | |
+|---|---|
+| skeleton placed | 194 of 195; one bear refused: its front and hind feet cannot be told apart |
+| fit, median / lowest / highest | 68.2 % / 59.1 % / 84.3 % |
+| at least one joint not read from the outline | 147 of 194 (most often a lower front leg, a foot or the head) |
+| time, median / slowest | 8.1 s / 11.0 s per animal |
+| memory | 0.30 GB at most |
+| the `.glb` | the same bytes before and after, 195 of 195 |
+
+We looked at 40 of the pictures (20 x-rays and 20 heads from above, picked by a fixed seed): in every one the bones and lines
+lie over the animal. The heads from above show the turned heads plainly; model-maker does not straighten them.
+
+A higher ground band let the fitter place a skeleton on the refused bear, but it took one pair of hind paws for
+front and hind feet and put every joint at the bear's rump end: we kept the refusal.
+
+The same finish stage was run again on 13 animals and 3 objects from their stored paint: every verdict equalled its
+record, each animal's fit equalled the one above, and the objects got no skeleton section. A fox made from the prompt
+passed every check on both cards (593 s on a 12 GB card, 595 s on a laptop's 16 GB card); the 12 GB card peaked at
+11,869 MiB, as with 0.5.3, and on the 16 GB card the make's own peak was 14,245 MiB (the card
+held 659 MiB before it).
+
 ## 0.5.3: the paint stage in about half the time, the same objects up to the paint
 
 The view painter's feed-forward layers ran in chunks of one token (since 0.3, to fit a 16 GB card another program holds

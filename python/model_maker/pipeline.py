@@ -702,7 +702,7 @@ def judged_fill(folder, painted, touch_record, made_corners, made_triangles):
 
 def finished(job, settings, report=print):
     from . import bake, glb, inspection, likeness, lying, picture_checks as P, render
-    from . import lettering, state_judge, subject_judge, view_agreement
+    from . import lettering, skeleton_report, state_judge, subject_judge, view_agreement
     from . import report as pages
     from .mesh_tools import corner_normals
 
@@ -911,6 +911,13 @@ def finished(job, settings, report=print):
         if job.has(os.path.join("views", f"view-{k}.png")):
             pictures[f"views-{k}.png"] = (pages.thumbnail(Image.open(job.path("views", f"view-{k}.png")), 200),
                                           f"painted view {k}")
+    # A four-legged animal's skeleton (0.6, a preview): fitted on the .glb's own corners, shown in the report, kept
+    # beside the .glb; the .glb itself carries no joints yet.
+    skeleton = None
+    if skeleton_report.is_four_legged(subject):
+        skeleton, skeleton_pictures = skeleton_report.made(baked["corners"], baked["triangles"])
+        pictures.update(skeleton_pictures)
+        written(job.path(f"{slug}.skeleton.json"), lambda path: skeleton_report.file_written(path, skeleton))
     # Every picture of the job with its content credentials: the report's written signed, any made before model-maker
     # signed its pictures signed now (their pixels as they are); the sidecar and the report say what holds.
     pages.pictures_written(job.path("report"), pictures, signed=True, painter=credentials.painter_of(job.record))
@@ -932,7 +939,7 @@ def finished(job, settings, report=print):
                              texture, "image/png", credentials.TRAINED, job_models(job)))
     written(job.path(f"{slug}.glb"), lambda path: _bytes_to(path, data))
     pages.written(job.path("report"), job.record, grouped, measures, pictures, models_used, marking,
-                  pictures_done=True)
+                  pictures_done=True, skeleton=skeleton)
     job.save()
     return grouped, measures
 

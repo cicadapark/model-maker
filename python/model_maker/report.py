@@ -101,11 +101,12 @@ def pictures_written(folder, pictures, signed=False, painter=None):
             image.save(path)
 
 
-def written(folder, job, checks, measures, pictures, models_used, marking=None, pictures_done=False):
+def written(folder, job, checks, measures, pictures, models_used, marking=None, pictures_done=False, skeleton=None):
     """Writes `folder/report.html` and its pictures (`pictures`: {file name: (PIL image, caption)}, unless
     `pictures_done`: written already); returns its path. `checks` are dicts grouped by stage: {"picture": [...],
     "shape": [...], "paint": [...]}. `marking`: the content credentials' record (credentials.marked_pictures) of a
-    job model-maker made, said under its pictures and its models; None for a mesh made elsewhere (inspect)."""
+    job model-maker made, said under its pictures and its models; None for a mesh made elsewhere (inspect).
+    `skeleton`: a four-legged animal's skeleton record (skeleton_report.record_of), shown in its own section."""
     if not pictures_done:
         pictures_written(folder, pictures)
     every = [c for group in checks.values() for c in group if c.get("counted", True)]
@@ -124,7 +125,8 @@ def written(folder, job, checks, measures, pictures, models_used, marking=None, 
     subject = job["subject"]
     why = "".join(f"<li>{html.escape(k)}: {html.escape(v)}</li>" for k, v in subject.get("why", {}).items())
     figures = {kind: "".join(_figure(n, c) for n, (_, c) in pictures.items() if n.startswith(kind))
-               for kind in ("picture", "try", "outline", "turntable", "bare", "coverage", "marks", "views")}
+               for kind in ("picture", "try", "outline", "turntable", "bare", "coverage", "marks", "views", "skeleton",
+                         "head-above")}
     made_by_ai = f"<p>{html.escape(MADE_BY_AI_LINE)}</p>" if marking is not None else ""
     sections = [
         f"<section><h1>{html.escape(job['prompt'])}</h1><p>{verdict}</p>"
@@ -141,6 +143,8 @@ def written(folder, job, checks, measures, pictures, models_used, marking=None, 
         f"<div>{figures['turntable']}</div><div>{figures['bare']}</div></section>",
         f"<section><h2>Paint</h2><div class='row'>{figures['coverage']}{figures['views']}</div></section>",
     ]
+    if skeleton is not None:
+        sections.append(skeleton_section(skeleton, figures["skeleton"], figures["head-above"]))
     for group, group_checks in checks.items():
         if group_checks:
             sections.append(f"<section><h2>Checks: {html.escape(group)}</h2><div class='wide'><table><tr><th>check</th>"
@@ -161,6 +165,24 @@ def written(folder, job, checks, measures, pictures, models_used, marking=None, 
     with open(path, "w") as file:
         file.write(page)
     return path
+
+
+def skeleton_section(skeleton, xray_figure, head_figure):
+    """The skeleton's section: its preview words, the fit in % (whole, then per bone), the landmarks and joints the
+    outline did not show, its pictures (the x-ray full width); or why no skeleton was fitted."""
+    if "refused" in skeleton:
+        return ("<section><h2>Skeleton (preview)</h2><p class='fail'>No skeleton: "
+                f"{html.escape(skeleton['refused'])}</p></section>")
+    not_read = ", ".join(skeleton["not_read"]) or "none"
+    rows = "".join(f"<tr><td>{html.escape(bone)}</td><td>"
+                   f"{html.escape(', '.join(f'{k} {100 * v:.0f} %' for k, v in parts.items()))}</td></tr>"
+                   for bone, parts in skeleton["fit_parts"].items())
+    return (f"<section><h2>Skeleton (preview)</h2><p class='muted'>{html.escape(skeleton['note'])}</p>"
+            f"<p>Fit: {skeleton['fit_percent']:.1f} %. Landmarks and joints the outline did not show (those joints "
+            f"stand where the body's usual proportions put them): {html.escape(not_read)}.</p>"
+            f"<div>{xray_figure}</div><div class='row'>{head_figure}</div>"
+            "<div class='wide'><table><tr><th>bone</th><th>fit, per check</th></tr>"
+            f"{rows}</table></div></section>")
 
 
 def lettering_words(lettering):

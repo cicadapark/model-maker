@@ -7,9 +7,10 @@ import unittest
 
 PYTHON = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
 # python/requirements.lock as the objects are measured with it: 0.4.0's (it moved past 0.3.1's with the security
-# updates of 0.3.3 and 0.3.4, each its own release). The animal painter brings its own environment; a change to this
-# lock is its own decision, never a side effect of the animals.
-OBJECT_LOCK_SHA256 = "1a04bde5515f8eb6f5e7f1ccbd376238fc296577a81939d27c0b4c30735ecd6c"
+# updates of 0.3.3 and 0.3.4, each its own release), with filelock raised to 4.3.3 in 0.6.0 for 30 advisories (its own
+# commit; no other pin moved). The animal painter brings its own environment; a change to this lock is its own
+# decision, never a side effect of the animals.
+OBJECT_LOCK_SHA256 = "99779f9acfb572086ed53a1ceb5d07e91d01b1ba81d59ca3368f13f4eade9182"
 
 
 def pins(path):
