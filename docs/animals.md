@@ -14,7 +14,7 @@ for an animal is answered "Animals come in a later release" and nothing is made.
 | Groups | four-legged animals, painted by the animal painter (its own model and environment: `./setup.sh --with-animals`) and chosen by the question judge: four pictures, the highest "yes" kept if it reaches 0.90, else "The painter does not seem to know this animal well enough; nothing was made." | birds, fish, snakes and lizards, insects and spiders: read in their group and answered by its name ("Birds come later; this version makes four-legged animals."): birds and fish failed their count with the object painter (19 Nov 2026) and wait for their own count with the animal painter; frogs, turtles, bats, whales and dolphins, crabs, snails, worms, octopus and other kinds: "... come later" |
 | Pose | one neutral pose for each group, chosen so a skeleton can be fitted to it later (the table below): limbs apart, nothing crossed, wings folded or flat, tail free | a pose the words ask for ("a sleeping cat", "a flying eagle", "a coiled snake"): "poses come later; try 'a cat'" |
 | Size | the animal's true size, from a table of names (its body length or its height, the larger); a name not in the table gets its group's size: four-legged 1.0 m, bird 0.3 m, fish 0.4 m, snake 1.0 m, lizard 0.3 m, insect or spider 0.03 m | size words ("a huge dog") beyond what they do for objects |
-| The `.glb` | one painted mesh at true size, its lowest point on the ground, its head toward the front; its extras say the group and the body plan found (the number of legs, where the feet touch the ground, the body's long axis), for the walking version | no skeleton, no skinning, no animation: the walking version adds them to this same mesh |
+| The `.glb` | one painted mesh at true size, its lowest point on the ground, its head toward the front; its extras say the group and the body plan found (the number of legs, where the feet touch the ground, the body's long axis), for the walking version | no skeleton, no skinning, no animation in the `.glb`: from 0.6.0 a skeleton is placed beside it as a preview ([the skeleton](#the-skeleton-preview)); the walking version adds them to this same mesh |
 | Others | fantasy creatures, riders and people are characters, as now (a later release); "a statue of a horse" and "a toy horse" are objects, as now | several animals; an animal with a thing ("a dog with a ball") |
 
 ### Why a second painter, and why the judge chooses
@@ -53,6 +53,43 @@ Measured on 22 Nov 2026, two blind judges looking at each made shape from above 
 The side view helps most, but some animals keep turning their heads, so a head check after the shape is still
 needed; a check by asking a model about a head-on render was tried and was not precise enough (82 % against a bar of
 85 %), so it is not used.
+
+## The skeleton (preview)
+
+From 0.6.0 every four-legged animal's report has a skeleton section, and the skeleton is written beside the `.glb` in
+`<name>.skeleton.json`. It is a preview: nothing moves yet, and the `.glb` does not carry it.
+
+The skeleton has 19 joints: three along the spine (`spine_1` at the hips is the root, `spine_3` at the shoulders), the
+neck, the head, two along the tail, and each leg's thigh, lower leg and foot (`thigh_fl`, `calf_fl`, `foot_fl`: front
+left; `br`: back right). They are placed by reading the animal's side outline: where the feet touch the ground, and the
+shape of the body, neck and head. A joint the outline does not show (a foot hidden by another, a head held
+low) is placed by the body's usual proportions and named in the report and in the file under `not_read`; the tail's
+joints and every joint's depth always come from proportions. The skeleton expects the animal's length along x, as
+model-maker sets it down.
+
+The fit says how well the bones sit inside the body, in %, for the whole skeleton and for each bone. The report shows:
+
+- the x-ray: the animal faded, from the side, an end and above, with the bones drawn in red, the joints in blue and the
+  feet in green;
+- the fit, and the joints the outline did not show;
+- the head seen from above: a blue line along the body's middle between the hips and the shoulders, a red line along
+  the head's. Two lines far out of line mean the head is turned. model-maker does not straighten it.
+
+![A fox's x-ray from its 0.6.0 report: the skeleton over the faded fox from the side, an end and above](images/0.6.0/fox-skeleton.webp)
+
+![The same fox from above: the blue body line and the red head line run in line, so the head is straight](images/0.6.0/fox-head-above.webp)
+
+When the feet cannot be read at all, no skeleton is placed and the report says why ("its front and hind feet cannot be
+told apart"). A step that fails for any other reason is said the same way; the animal, its `.glb` and the rest of its
+report are made as before. Then `<name>.skeleton.json` holds only the reason:
+`{"refused": "its front and hind feet cannot be told apart"}`.
+
+The file is plain JSON:
+
+```json
+{"joints": [{"name": "spine_1", "parent": null, "position": [0.284484, 0.398125, -0.00263]}, ...],
+ "not_read": [], "fit_percent": 64.3, "fit_parts": {...}, "note": "Preview: ..."}
+```
 
 ## The capability set
 
