@@ -28,7 +28,7 @@
 #                               its key is yours alone (mode 600) and never leaves that folder
 #   .tools/rust/                Rust (rustup, pinned and checked), only when this PC has neither rustup nor a cargo
 #                               as new as Cargo.toml's rust-version
-#   target/release/             model-maker-simplify, built from this repository
+#   target/release/             model-maker-simplify and the launcher (model-maker connect), built from this repository
 #   sources/                    the view painter's own code at the commit registry/models.toml names
 #   .tools/llama-b11600/        llama.cpp's server (MIT), its CPU release archive of tag b11600, its sha256 checked,
 #                               for the question judge (optional)
@@ -432,8 +432,12 @@ install_rust() {
 build_rust() {
     local started=$SECONDS
     # rust-toolchain.toml pins the toolchain; rustup installs it on first use.
+    # Two builds, not one with both -p: one cargo call unifies their dependencies' features, and model-maker-simplify
+    # would then differ from the one the launcher builds alone (CI's parity check compares them byte for byte).
     cargo build --release --locked --quiet -p model-maker-simplify
-    echo "model-maker-simplify: built in $((SECONDS - started)) s (target/release/model-maker-simplify)"
+    cargo build --release --locked --quiet -p model-maker-launcher
+    echo "model-maker-simplify and the launcher (for model-maker connect): built in $((SECONDS - started)) s" \
+         "(target/release/model-maker-simplify, target/release/model-maker)"
 }
 
 # The question judge's server: llama.cpp's own CPU release archive at the tag the judge was measured with (another

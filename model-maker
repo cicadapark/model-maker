@@ -10,6 +10,16 @@
 # --models and --sources) name others.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# `connect` and `sandbox` are the launcher's own (Rust, built by setup.sh): connect pairs this PC with the studio page
+# and makes the models asked there; `sandbox --check` says what its sandbox holds here (docs/connect.md).
+if [ "${1:-}" = connect ] || [ "${1:-}" = sandbox ]; then
+    launcher="$here/target/release/model-maker"
+    if [ ! -x "$launcher" ]; then
+        echo "model-maker: $1 needs the launcher, which ./setup.sh builds (target/release/model-maker)" >&2
+        exit 1
+    fi
+    exec "$launcher" "$@"
+fi
 python="${MODEL_MAKER_PYTHON:-$here/.venv/bin/python}"
 if [ ! -x "$python" ]; then
     echo "model-maker: no Python environment at $python (run ./setup.sh, or set MODEL_MAKER_PYTHON)" >&2

@@ -2,6 +2,7 @@
 //! its Python side, the same way on Linux, Windows and macOS.
 
 pub mod check;
+pub mod connect;
 pub mod download;
 pub mod environment;
 pub mod interpreter;
@@ -10,5 +11,6 @@ pub mod platform;
 pub mod repository;
 pub mod run;
 pub mod runtime;
+pub mod sandbox;
 pub mod setup;
 pub mod tools;

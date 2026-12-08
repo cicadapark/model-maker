@@ -68,6 +68,12 @@ MODEL_FILE = "Qwen_Qwen3.5-9B-Q4_K_M.gguf"
 VISION_FILE = "mmproj-Qwen_Qwen3.5-9B-f16.gguf"
 
 
+# Set by `model-maker connect`'s sandbox on Linux: there the network is off altogether, and the judge's server needs
+# a port (no rule can keep that port to this PC alone; review 8 Dec, finding 11).
+OFF_SETTING = "MODEL_MAKER_QUESTION_JUDGE"
+OFF_WHY = "the sandbox keeps the network off, and the judge's server needs a port"
+
+
 @dataclass(frozen=True)
 class Found:
     """Whether the judge can run here: the server program and the model's two files; why not ("" when it can)."""
@@ -85,6 +91,8 @@ def found(root, models):
     server = os.path.join(root, SERVER_FOLDER, processes.program_name("llama-server"))
     model = os.path.join(models, MODEL_FOLDER, MODEL_FILE)
     vision = os.path.join(models, MODEL_FOLDER, VISION_FILE)
+    if os.environ.get(OFF_SETTING) == "off":
+        return Found(False, server, model, vision, f"{NOT_JUDGED} ({OFF_WHY})")
     missing = [path for path in (server, model, vision) if not os.path.isfile(path)]
     if missing:
         return Found(False, server, model, vision,
@@ -163,6 +171,11 @@ def server_runs(where):
 
 
 def free_port():
+    """The judge server's port: the one `model-maker connect`'s sandbox allows (MODEL_MAKER_JUDGE_PORT: there no other
+    port may be bound or reached), else a free one."""
+    given = os.environ.get("MODEL_MAKER_JUDGE_PORT", "")
+    if given.isdigit() and 0 < int(given) < 65536:
+        return int(given)
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
         probe.bind(("127.0.0.1", 0))
         return probe.getsockname()[1]

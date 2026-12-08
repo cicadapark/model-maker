@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Args, Parser, Subcommand};
-use model_maker_launcher::{check, platform, repository, run, setup};
+use model_maker_launcher::{check, connect, platform, repository, run, sandbox, setup};
 
 #[derive(Parser)]
 #[command(
@@ -85,6 +85,35 @@ enum Step {
         wheels: Option<String>,
     },
     /// Every other command goes to the Python side unchanged.
+    /// Connect this PC to your account on the studio page: it then makes the models you ask for there
+    /// (docs/connect.md). It asks for the page's code once, and opens no port.
+    Connect {
+        /// End this PC's connection (here and on the page).
+        #[arg(long)]
+        forget: bool,
+        /// Say whether this PC is connected.
+        #[arg(long)]
+        status: bool,
+        /// Where the models it makes are kept (default: out/studio in this folder).
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// For tests only: a studio on this PC's own loopback (http://127.0.0.1:<port>).
+        #[arg(long, hide = true)]
+        studio: Option<String>,
+        /// Make models even where the sandbox does not hold here (docs/connect.md, "The sandbox"); without it
+        /// connect takes no job on such a PC.
+        #[arg(long)]
+        unsandboxed: bool,
+    },
+    /// What the models' sandbox holds on this PC (docs/connect.md, "The sandbox").
+    Sandbox {
+        /// Try each wall from inside it and say which held.
+        #[arg(long)]
+        check: bool,
+        /// For tests: run model-maker's own words inside it, as `connect` runs a job.
+        #[arg(long, hide = true, num_args = 1.., allow_hyphen_values = true)]
+        run: Vec<OsString>,
+    },
     #[command(external_subcommand)]
     Python(Vec<OsString>),
 }
@@ -205,6 +234,103 @@ fn main() -> ExitCode {
                 Err(stopped) => {
                     eprintln!("setup: {stopped}");
                     ExitCode::FAILURE
+                }
+            }
+        }
+        Some(Step::Connect {
+            forget,
+            status,
+            out,
+            studio,
+            unsandboxed,
+        }) => {
+            let (system, processor) = platform::here();
+            let Some(target) = platform::target(system, processor) else {
+                eprintln!("model-maker: no pins for this system");
+                return ExitCode::from(2);
+            };
+            let studio = match connect::studio_address(studio.as_deref()) {
+                Ok(address) => address,
+                Err(why) => {
+                    eprintln!("model-maker connect: {why}");
+                    return ExitCode::from(2);
+                }
+            };
+            let options = connect::Options {
+                studio,
+                forget,
+                status,
+                out: out.unwrap_or_else(|| repository.join("out").join("studio")),
+                unsandboxed,
+            };
+            let code = connect::connect(&repository, system, target, &options);
+            ExitCode::from(u8::try_from(code).unwrap_or(1))
+        }
+        Some(Step::Sandbox { check, run: words }) => {
+            let (system, processor) = platform::here();
+            let Some(target) = platform::target(system, processor) else {
+                eprintln!("model-maker: no pins for this system");
+                return ExitCode::from(2);
+            };
+            let (words, folder) = if check || words.is_empty() {
+                let folder = repository.join(".tools").join("sandbox-check");
+                let _ = std::fs::create_dir_all(&folder);
+                // The studio's address, looked up here (outside the sandbox), for the probe to try to reach.
+                let studio = std::net::ToSocketAddrs::to_socket_addrs(&("cicadapark.com", 443))
+                    .ok()
+                    .and_then(|mut found| found.next())
+                    .map(|address| address.ip().to_string());
+                let mut probe: Vec<OsString> =
+                    vec!["-c".into(), sandbox::PROBE.into(), folder.clone().into()];
+
+                probe.extend(studio.map(OsString::from));
+                (probe, folder)
+            } else {
+                (words, repository.join("out"))
+            };
+            let command = if check || words.first().is_some_and(|w| w == "-c") {
+                let python = run::python(
+                    &repository,
+                    target,
+                    &std::env::vars_os().collect::<Vec<_>>(),
+                );
+                let mut command = std::process::Command::new(python);
+                command.args(&words);
+                command
+            } else {
+                match run::command(&repository, system, target, &words) {
+                    Ok(command) => command,
+                    Err(why) => {
+                        eprintln!("model-maker: {why}");
+                        return ExitCode::from(1);
+                    }
+                }
+            };
+            let mut command = command;
+            // connect's token, or its folder when this PC is not paired, for the probe to try to read.
+            let token = connect::token_file();
+            let tried = match token.parent() {
+                Some(settings) if !token.is_file() => {
+                    let _ = std::fs::create_dir_all(settings);
+                    settings.to_path_buf()
+                }
+                _ => token,
+            };
+            command.env("MODEL_MAKER_CONNECT_TOKEN_FILE", tried);
+            let port = sandbox::free_port();
+            let log = folder.join("sandbox.log");
+            // Run logs are appended (each try kept); this one shows only this run.
+            let _ = std::fs::remove_file(&log);
+            match sandbox::started(command, &repository, &folder, port, &log) {
+                Ok((mut run, held)) => {
+                    println!("model-maker sandbox: {}", held.words);
+                    let code = run.wait().unwrap_or(1);
+                    print!("{}", std::fs::read_to_string(&log).unwrap_or_default());
+                    ExitCode::from(u8::try_from(code).unwrap_or(1))
+                }
+                Err(error) => {
+                    eprintln!("model-maker sandbox: could not start: {error}");
+                    ExitCode::from(1)
                 }
             }
         }
