@@ -27,5 +27,5 @@ softbuffer = "=0.4.8"
 fontdb = "=0.24.0"
 open = "=5.4.5"
 serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 toml = { version = "=1.2.1", default-features = false, features = ["parse", "serde", "std"] }

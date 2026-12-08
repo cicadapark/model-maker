@@ -24,7 +24,7 @@ rustls = { version = "=0.23.46", default-features = false, features = ["ring", "
 sha2 = "=0.11.1"
 # `connect` (src/connect.rs): its orders and reports are JSON; the PC's name for the page; Ctrl+C gives a job back.
 serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 gethostname = "=1.1.0"
 ctrlc = "=3.5.2"
 # Archives: tar.gz with flate2's pure-Rust inflate; zip with deflate only (no other codecs, no zlib-rs, no zopfli).
