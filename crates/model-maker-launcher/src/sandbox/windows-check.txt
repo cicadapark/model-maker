@@ -1,0 +1,59 @@
+The AppContainer (windows.rs) tried on Windows 11 Enterprise 26H2 (build 26300) in a test VM, 8 Dec 2026. The
+launcher was built for x86_64-pc-windows-gnu. The container was turned on with MODEL_MAKER_TEST_WINDOWS_CONTAINER=1; it
+is off otherwise (WINDOWS_CONTAINER = false) until it has passed this test and its review.
+
+1. Over ssh (ssh's own window station, not a desktop), CPU only.
+   The walls held (below), but Python modules that load user32.dll did not start (_ssl, _ctypes, _msi, winsound:
+   "A dynamic link library (DLL) initialization routine failed"), so torch did not import.
+2. From a signed-in desktop (a task that runs only on that desktop): those modules and torch load. A run started from
+   a terminal on the user's own desktop, as connect is, works; one started over ssh does not.
+
+model-maker sandbox --check, without the container:
+model-maker sandbox: This system has no sandbox model-maker can use: only model-maker's offline settings hold.
+write in model-maker's folder: allowed
+write in the home folder: allowed
+write in the shared temporary folder (C:\Windows\Temp): allowed
+look up a name (DNS): allowed
+connect to the internet (the studio's address, <address>:443): allowed
+connect to the local network (this PC's router): refused (ConnectionRefusedError)
+connect to another port on the loopback: refused (ConnectionRefusedError)
+ask the network's name server directly (UDP), and get an answer: allowed
+a server and its client on the judge's own port (loopback): allowed
+
+model-maker sandbox --check, in the container (the same on the desktop, with and without the card):
+model-maker sandbox: Models run with network access turned off and can write only to model-maker's own folders.
+write in model-maker's folder: allowed
+write in the home folder: refused (PermissionError)
+write in the shared temporary folder (C:\Windows\Temp): refused (PermissionError)
+look up a name (DNS): refused (gaierror)
+connect to the internet (the studio's address, <address>:443): refused (PermissionError)
+connect to the local network (this PC's router): refused (PermissionError)
+connect to another port on the loopback: refused (ConnectionRefusedError)
+ask the network's name server directly (UDP), and get an answer: refused (OSError)
+a server and its client on the judge's own port (loopback): allowed
+("Another port on the loopback" had nothing listening, so it does not show a refusal by the container.)
+
+In the container, on the desktop, with the RTX 3060 passed to the VM:
+import torch: allowed (torch 2.10.0+cu128, cuda available True)
+CUDA work on the card: allowed (NVIDIA GeForce RTX 3060: 50 matmuls of 4096 in 1.01 s, finite True)
+diffusers, transformers, ssl, ctypes: allowed
+the VM's model share (read-only SMB or virtiofs): refused ("[WinError 65] Network access is denied" on SMB,
+  "[WinError 5] Access is denied" on virtiofs, also with read rights asked for it)
+the folder's own models (only those the make needs, copied for the test and deleted after it): read
+git installed under Program Files, in the folder's sources: runs
+
+A make in the container: "a wooden stool", its pictures made by the Linux end-to-end run, the shape, paint and finish
+stages made here: shape model loaded in 42 s, view painter in 119 s; "passes every check"; the launcher's whole run
+1,129 s. The rights given to the container were gone from the folder afterwards.
+
+Found and fixed on the way:
+- Inside the container the run's own data folder (LOCALAPPDATA) is the container's: the pictures' test certificate is
+  now taken from the user's own data (read only) or the checkout's .tools/c2pa-test (src/sandbox/mod.rs).
+- Python makes a 0o700 folder (tempfile's) with an access list for the user alone, which shuts out the run that made
+  it: in the container such folders take their inherited rights (python/model_maker/__init__.py).
+- The rights are given for each run and taken back after it: about 10 s in all for a checkout of 38,000 files.
+- A folder made by an administrator (owned by Administrators) cannot have its rights changed by a plain run (error
+  5); a checkout the user made is the user's.
+
+Not covered here: a models folder on a network drive (the container is not used then, and the start line says why);
+git or tesseract installed for one user only (likewise).

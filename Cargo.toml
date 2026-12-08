@@ -11,7 +11,9 @@ publish = false
 rust-version = "1.99"
 
 [workspace.lints.rust]
-unsafe_code = "forbid"
+# Denied everywhere; allowed in one file only, the Windows sandbox's Win32 calls
+# (crates/model-maker-launcher/src/sandbox/windows.rs), which a test holds to being the only one.
+unsafe_code = "deny"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
