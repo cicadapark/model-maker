@@ -76,7 +76,7 @@ another folder.
 | 3 | CPython 3.11.14 (python-build-standalone, by uv) and the environment | `.tools/python`, `.venv` | uv's own sums of its Pythons |
 | 4 | the Python packages, exactly `python/requirements.lock` (`uv pip sync --require-hashes`) | `.venv` | every wheel's sha256 in the lock; then `uv pip check` and `check_licences.py` (no GPL, AGPL, LGPL or non-commercial package; every shared library a wheel bundles on the allow-list, see "What the wheels bundle") |
 | 5 | Rust, only when the PC has neither `rustup` nor a `cargo` as new as `Cargo.toml`'s `rust-version` (a distribution's older `cargo` is not used): rustup 1.28.2, then the toolchain `rust-toolchain.toml` names | `.tools/rust` | rustup-init's sha256, named in `setup.sh` |
-| 6 | `model-maker-simplify` (`cargo build --release --locked`) | `target/release` | `Cargo.lock` |
+| 6 | `model-maker-simplify` and the launcher that `model-maker connect` and `model-maker sandbox` run (`cargo build --release --locked`) | `target/release` | `Cargo.lock` |
 | 7 | each model: its licence shown (where it carries use restrictions, SDXL's RAIL++-M, its whole text saved to `models/licences/` to read first), then asked; its code checked out at its commit (MV-Adapter only); its files downloaded at its hub revision | `models/`, `sources/` | every file's sha256 in `registry/models.toml`; a checkout's commit by `git rev-parse`, and again, with nothing changed or added, each time the code is imported |
 | 8 | the self-test (about 2 to 11 minutes): the Python tests (`tools/ci/run_tests.py`, four test modules at once, each one's verdict shown as it ends, every minute the ones still running; one still running after 30 minutes is stopped and named as FAILED), every model file present and checked (by its stamp when it passed), every stage's code importing as the pipeline imports it (`setup/smoke.py`, no weights), PyTorch sees the card | | the tests' own output, made-up jobs whose failures they expect, goes to `.tools/self-test.log` |
 
@@ -267,11 +267,14 @@ pictures). The published numbers (pass counts, times) were measured on Linux. Wh
 Manager shows about 6.4 GB of "shared GPU memory" for model-maker on a 12 GB card: that is the painter's blocks waiting in main memory
 (page-locked for the card), as designed, not the card running out.
 
+`model-maker.exe connect` ([connect.md](connect.md)) runs on Windows, but without the sandbox for now: it takes
+no job from the studio page unless you give it `--unsandboxed`, and you should read what that means first.
+
 The archive also holds `model-maker-companion.exe`, a small window that runs the same setup and makes without a
 terminal ([companion.md](companion.md)).
 
 **The builds are not signed yet.** Each release publishes the archive's SHA-256 in two places on two hosts: the
-release's `SHA256SUMS` and https://cicadapark.com/model-maker/0.6.0/SHA256SUMS (for this version); check it before
+release's `SHA256SUMS` and https://cicadapark.com/model-maker/0.7.0/SHA256SUMS (for this version); check it before
 you run anything. Never switch a protection of Windows off for model-maker.
 
 Three ways to install it, the first one recommended:
@@ -279,17 +282,17 @@ Three ways to install it, the first one recommended:
 1. **The one-line install.** In PowerShell (no administrator rights needed):
 
    ```
-   powershell -ExecutionPolicy Bypass -c "irm https://github.com/cicadapark/model-maker/releases/download/v0.6.0/install.ps1 | iex"
+   powershell -ExecutionPolicy Bypass -c "irm https://github.com/cicadapark/model-maker/releases/download/v0.7.0/install.ps1 | iex"
    ```
 
    `-ExecutionPolicy Bypass` lasts for that one PowerShell only. `install.ps1` is short: read it first. It downloads
    the release's zip, checks its SHA-256 against the sum written in the script **and** the copy on cicadapark.com
-   (https://cicadapark.com/model-maker/0.6.0/SHA256SUMS), refuses if either differs, and unpacks it into `%LOCALAPPDATA%\model-maker\model-maker-<version>` (or under the folder
+   (https://cicadapark.com/model-maker/0.7.0/SHA256SUMS), refuses if either differs, and unpacks it into `%LOCALAPPDATA%\model-maker\model-maker-<version>` (or under the folder
    `MODEL_MAKER_HOME` names). It never replaces an existing install (that folder may hold your models), asks for no
    administrator rights and changes no setting. It prints the next command, `model-maker.exe setup`.
 2. **The plain download.** Download the zip from the release page and check its sum with
    `Get-FileHash -Algorithm SHA256 <the zip>` against both published sums: the release's `SHA256SUMS` and
-   https://cicadapark.com/model-maker/0.6.0/SHA256SUMS. A browser marks the downloaded file as
+   https://cicadapark.com/model-maker/0.7.0/SHA256SUMS. A browser marks the downloaded file as
    from the internet, and Explorer's "Extract all" carries that mark to the program, so Windows shows "Windows
    protected your PC" when it starts: that is the missing signature, said honestly. Choose "More info", check the
    name, and run it only if the sums matched.

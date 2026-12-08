@@ -466,12 +466,13 @@ class SignPictures(unittest.TestCase):
         pictures = tool.pictures_in(folder)
         chosen = tool.chosen_for(pictures, tool.entries_of(os.path.join(folder, "made-by-ai.toml")))
         # Every picture is named as AI-made but these, which no model made: a terminal's text, the pipeline's
-        # diagram (drawn by our own page, docs/images/pipeline.html), the charts of measured memory and the pictures
-        # of model-maker's own window.
+        # diagram (drawn by our own page, docs/images/pipeline.html), the charts of measured memory, the pictures
+        # of model-maker's own window, and the studio page's box for connecting a PC.
         self.assertEqual(set(pictures) - set(chosen),
                          {"qualities/several-things.webp", "pipeline.webp", "0.3.1/judge-memory.webp",
                           "0.3.4/paint-memory-12gb.webp", "0.4.0/window-make-prompt.webp",
-                          "0.4.0/window-make-running.webp", "0.4.0/window-make-ended.webp"})
+                          "0.4.0/window-make-running.webp", "0.4.0/window-make-ended.webp",
+                          "0.7.0/connect-box.webp"})
 
 
 class MissingPackages(unittest.TestCase):

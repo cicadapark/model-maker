@@ -1,5 +1,18 @@
 # Results, limits and what is not here yet
 
+## 0.7.0: models made on your own PC from the studio page, and what is not made
+
+**`model-maker connect`** ([connect](connect.md)). A fresh Linux account set up from the repository paired with the
+page, made "a clay jug" on a 12 GB card in its sandbox, and the page showed it with every check passed.
+`model-maker sandbox --check` on that PC (kernel 7.0) refused every wall it tries: writing model-maker's code, reading
+the home folder and connect's key, any network, and the local sockets, io_uring, x32 and terminal calls. On Windows 11
+the container was tried with the card and passed a real make, but it stays off in 0.7.0.
+
+**What is not made** ([objects](objects.md#what-it-does-not-make)). 180 prompts are checked in both of the places that
+read them (model-maker and the studio page) and must be answered alike, among them each disguise we know of. We also
+measured a question to the picture judge (does the picture show a weapon, a hate symbol, sexual content, a real person
+or a brand?) on 20 bad pictures painted for it: it caught 6, against our bar of 14. It stays off.
+
 ## 0.6.0: a preview skeleton section in each four-legged animal's report
 
 The finish stage places a skeleton by reading the animal's side outline and measures its fit

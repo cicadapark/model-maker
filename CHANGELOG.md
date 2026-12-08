@@ -4,6 +4,39 @@ Each version's full note is on its release page (github.com/cicadapark/model-mak
 each are in [`docs/results.md`](docs/results.md), [`docs/objects.md`](docs/objects.md) and
 [`docs/history/`](docs/history/README.md).
 
+## 0.7.0
+
+- **`model-maker connect`.** Your PC makes the models you ask for on the studio page (cicadapark.com/model-maker-studio),
+  on your own card, with no daily limit. You pair it once with a code from the page, typed at the prompt; it opens no
+  port and only asks the studio for its own account's jobs over HTTPS. Each model runs in a sandbox: on Linux it has no
+  network, reads only the system's files and model-maker's, writes only to the job's folder and model-maker's
+  working folders, and gets a short list of settings. `model-maker sandbox --check` tries each wall and shows what held
+  ([docs/connect.md](docs/connect.md)).
+- **What is not made.** Working weapons and their parts, hate symbols and sexual things are refused before any picture
+  is painted, with a plain answer. The prompt is read the way people disguise words: split, spaced-out or
+  struck-through letters, accents, look-alike letters from another alphabet, digits and signs for letters
+  ([docs/objects.md](docs/objects.md#what-it-does-not-make)).
+- **serde_json 1.0.157** in the launcher and the companion. 1.0.154, which 0.6.0 builds with, has two published
+  advisories (RUSTSEC-2026-0649 and RUSTSEC-2026-0650) about JSON from outside, and connect reads the studio's answers
+  with it.
+- **A correction to 0.3.3's note.** It said model-maker never calls `torch.jit.script`. It does: BiRefNet's code
+  imports kornia, and the pinned kornia scripts its own functions as it loads. That never touches a prompt, a picture
+  or any file from outside, so the low PyTorch advisory about it stays a tolerable risk until the release moves off
+  CUDA 12 ([`tools/ci/pip-audit-ignore.toml`](tools/ci/pip-audit-ignore.toml)).
+
+The limits:
+
+- Windows runs without the sandbox for now. Its container is written but off until it has been tested more, so
+  `model-maker.exe connect` takes no studio job unless you give it `--unsandboxed`. Read what that means first
+  ([docs/connect.md](docs/connect.md#the-sandbox)). macOS is the same.
+- Linux needs kernel 6.7 or newer for the sandbox's network rules. On an older kernel connect also takes no job
+  without `--unsandboxed`.
+- Models made on your own Linux PC are not judged by the question judge (whether it is the thing asked): its
+  server needs a network port, and the sandbox opens none. They get every other check.
+- One of our own bars was missed. A safety question to the picture judge (does the picture show a weapon, a hate
+  symbol, sexual content, a real person or a brand?) caught 6 of 20 bad pictures painted for it, against a bar of 14,
+  so it stays off; the word list above is what refuses.
+
 ## 0.6.0
 
 - **A skeleton section in every four-legged animal's report (preview).** The finish stage places a skeleton of 19 joints by
