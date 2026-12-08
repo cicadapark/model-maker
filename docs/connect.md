@@ -1,7 +1,7 @@
 # Connect your PC to the studio page
 
 `model-maker connect` lets this PC make the models you ask for on the studio page
-(cicadapark.com/model-maker). You ask on the page; your own graphics card makes the model; the page shows it and
+(cicadapark.com/model-maker-studio). You ask on the page; your own graphics card makes the model; the page shows it and
 your PC keeps its own copy in `out/studio/`. There is no daily limit on your own PC.
 
 ## Connecting
@@ -13,6 +13,8 @@ your PC keeps its own copy in `out/studio/`. There is no daily limit on your own
 3. Run `./model-maker connect` (Windows: `model-maker.exe connect`) and type the code when it asks.
 4. On the page, tick "Make the models I ask for on this page on my PC". The models you ask for from then on wait
    for your PC; it takes each in turn while `connect` runs.
+
+![The studio page's box for connecting a PC: the code to type, the PC listed as connected with its card, and the choice to make the models there](images/0.7.0/connect-box.webp)
 
 `connect` keeps running and waits for work. Ctrl+C stops it; a model it was making goes back to wait for it.
 
@@ -35,7 +37,8 @@ your PC keeps its own copy in `out/studio/`. There is no daily limit on your own
   (Linux: `~/.config/model-maker/connect-token`, readable by you alone; Windows:
   `%APPDATA%\model-maker\connect-token`), where the sandbox cannot read it. The studio keeps only its SHA-256.
 * **What it sends back:** the model, its picture and cut-out and its provenance file, with each file's size and
-  SHA-256. Nothing else from your PC.
+  SHA-256. When it pairs it also sends this PC's name (its host name), so the page can list it, and while it
+  waits for jobs the graphics card's name and the model-maker version. Nothing else from your PC.
 
 ## The sandbox
 
@@ -78,8 +81,7 @@ Limits, plainly:
   rights that needs (`sandbox --check` tries the launcher's own memory and is refused).
 * The question judge (the check that a model is the thing asked) is not run in the Linux sandbox. Its server needs a
   TCP port, and Landlock limits TCP by port, not by address: an open port would let a model reach any computer that
-  listens on it. A model made through `connect` on Linux therefore says "not judged" for that check. (Windows keeps
-  it: there the container reaches no other computer at all.)
+  listens on it. A model made through `connect` on Linux therefore says "not judged" for that check.
 * Shared memory (`/dev/shm`) is open to the run, as CUDA and PyTorch use it: a run can read and write the files
   other programs of yours keep there (few programs keep anything there that matters).
 * Local packet sockets (`AF_UNIX`, `SOCK_SEQPACKET`) are allowed: CUDA opens one as it starts, and will not start

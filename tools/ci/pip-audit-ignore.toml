@@ -37,7 +37,9 @@ package = "torch"
 version = "2.10.0"
 why = """Memory corruption in torch.jit.script, from a local attacker (GitHub rates it low). Fixed in torch 2.13.0, but
 from 2.11 on PyPI's Linux build of torch is the CUDA 13 one (nvidia-*-cu13), which needs a newer driver than the CUDA 12
-this release asks for; 2.10.0 is the last CUDA 12 build. model-maker never calls torch.jit.script (neither do
-MV-Adapter's and BiRefNet's code at the registry's commits). Fixed when the release moves to CUDA 13 or PyPI ships a
-CUDA 12 build with the fix."""
+this release asks for; 2.10.0 is the last CUDA 12 build. torch.jit.script does run in model-maker, but only on kornia's
+own pinned functions at import: BiRefNet's code (birefnet.py at the registry's commit) imports kornia.filters, which
+loads kornia.geometry.epipolar and its 43 scripted functions. It never runs on a prompt, a picture, a model file or
+anything else from outside. Fixed when the release moves to CUDA 13 or PyPI ships a CUDA 12 build with the fix.
+Recheck when kornia, timm, transformers, diffusers or BiRefNet's code changes."""
 review = "2027-02-25"

@@ -433,3 +433,15 @@ class OptionsOutsideTheFolder(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NoPrintStep(unittest.TestCase):
+    """model-maker has no print step: `make --print` and a `print` step are refused as unknown words, before anything
+    is made."""
+
+    def test_make_with_print_and_a_print_step_are_refused(self):
+        for argv in (["make", "--print", "yes", "a clay jug"], ["print", "a-clay-jug.glb", "--out", "jug-print"]):
+            with mock.patch.object(command, "made", side_effect=AssertionError("made")), \
+                    contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as refused:
+                command.main(argv)
+            self.assertEqual(refused.exception.code, 2, argv)
