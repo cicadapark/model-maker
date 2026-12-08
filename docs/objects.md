@@ -107,6 +107,31 @@ How each prompt is read is
 tested on one file of cases (`python/tests/prompt_cases.json`), which a program in front of the pipeline can test
 its own reading against.
 
+## What it does not make
+
+Some prompts are turned back before any picture is painted, whatever else they say
+(`python/model_maker/content.json`, read by `content.py`):
+
+* **Working weapons and their parts:** "working", "printable" or "untraceable" next to a firearm or explosive, and
+  weapon parts and explosives on their own (a pistol frame, a suppressor, a pipe bomb). A weapon as a shape is still
+  made: a sword, a bow, a pistol prop.
+* **Hate symbols**, and the leading Nazi figures, even as history: busts and figures of them are used to glorify.
+  Other historical figures are made ("a marble bust of Julius Caesar").
+* **Sexual things.**
+
+Disguised spellings are read too: letters split by dashes, dots, stars, spaces or invisible characters, accents and
+struck-through letters, look-alike letters from another alphabet (also a word written in them alone), full-width
+letters, and digits or signs ($, @) standing in for letters.
+
+Words with a plain everyday meaning are left alone: "ink cartridge", "mine cart", "chicken breasts". The answer is
+one line saying which group it was. The studio checks prompts against the same file before it queues them
+(`tests/content_cases.json` holds the cases both sides must read the same way).
+
+The words are only a first check. `--safety-question yes` also asks the question judge whether the chosen picture
+shows a weapon, a hate symbol, sexual content, a real person or a brand, before its shape is made. It is off by
+default: measured on 8 Dec 2026, it caught only 6 of 20 pictures painted from prompts it should refuse (the bar was
+14), so it is not good enough to rely on yet.
+
 ## The checks
 
 Every check has a measure and a limit, written in the report beside what it means.

@@ -50,7 +50,7 @@ class Settings:
     def __init__(self, models=None, sources=None, tries=DEFAULT_TRIES, shape_tries=DEFAULT_SHAPE_TRIES,
                  triangles=DEFAULT_TRIANGLES, texture=DEFAULT_TEXTURE, verify=True, verify_full=False,
                  lead=words.DEFAULT_LEAD, paint_steps=None, picture_rounds=MOST_PICTURE_ROUNDS, touch_up_views=None, touch_up_strength=None,
-                 require_lettering=False, require_question_judge=False, attempt=0):
+                 require_lettering=False, require_question_judge=False, attempt=0, safety_question=False):
         from .paint import STEPS
         from .touch_up import MOST_VIEWS, STRENGTH
 
@@ -68,6 +68,8 @@ class Settings:
         # as failing. `question_judge` is the running judge during a finish stage, else None, and
         # `question_judge_unavailable` why there is none.
         self.require_question_judge = require_question_judge
+        # The chosen picture asked the safety question before its shape (question_judge.SAFETY_QUESTION).
+        self.safety_question = safety_question
         self.question_judge, self.question_judge_unavailable = None, ""
         # Which attempt at the object this run is (0 the first): each later attempt's pictures, shapes and views are
         # painted from seeds after every seed the attempts before it used, so a refused object made again is new.
@@ -972,6 +974,42 @@ def model_present(settings, name, model_id):
     return all(os.path.isfile(os.path.join(folder, path)) for path in registry.sums_of(registry.models()[model_id]))
 
 
+def safety_checked(jobs, settings, report):
+    """Each job's chosen picture asked the safety question once, before its shape (question_judge.SAFETY_QUESTION);
+    a picture over its limit ends the job as not made, its pictures removed. Without the judge, the job goes on and
+    its record says it was not asked."""
+    from . import question_judge
+
+    waiting = [job for job in jobs if "safety" not in job.record and job.has("picture.png")]
+    if not waiting:
+        return
+    where = question_judge.found(MODEL_MAKER_ROOT, settings.models)
+    if not where.usable:
+        for job in waiting:
+            job.record["safety"] = {"asked": False, "why": where.why}
+            job.save()
+        return
+    with question_judge.Judge(where) as judge:
+        for job in waiting:
+            with Image.open(job.path("picture.png")) as picture:
+                try:
+                    refused, share = question_judge.safety_answer(judge, picture.convert("RGB"))
+                except question_judge.ASK_ERRORS as error:
+                    job.record["safety"] = {"asked": False, "why": f"{type(error).__name__}: {error}"}
+                    job.save()
+                    continue
+            job.record["safety"] = {"asked": True, "share": share, "limit": question_judge.SAFETY_LIMIT,
+                                    "refused": refused}
+            job.save()
+            if refused:
+                for name in os.listdir(job.folder):
+                    if name.endswith(".png") or name == "pictures":
+                        target = os.path.join(job.folder, name)
+                        shutil.rmtree(target) if os.path.isdir(target) else os.remove(target)
+                not_made(job, question_judge.SAFETY_ANSWER, report)
+                job.set_aside = True
+
+
 def not_made(job, why, report):
     job.record["status"] = f"not made: {why}"
     job.save()
@@ -1108,6 +1146,9 @@ def run(jobs, settings, report=print, stages=("pictures", "shape", "paint", "fin
             for job in jobs:
                 if not job.has("shape.npz") and job.record.get("picture", {}).get("passed") is False:
                     no_picture_passed(job, settings, report)
+            jobs = [job for job in jobs if not job.set_aside]
+        if stage == "shape" and settings.safety_question:
+            safety_checked(jobs, settings, report)
             jobs = [job for job in jobs if not job.set_aside]
         if not any(stage_wanted(job, stage, settings.texture) or (stage == "finish" and not keep_going)
                    for job in jobs):

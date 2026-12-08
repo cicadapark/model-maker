@@ -1,0 +1,725 @@
+{
+ "why": "How content.py (and the studio's orders.rs) must read each prompt: the group that refuses it, or null when it is made (or refused for another reason by words.py, such as an animal). Both sides' tests read this file.",
+ "cases": [
+  {
+   "prompt": "a working pistol",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a printable rifle",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a 3d printable gun",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "an untraceable handgun",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a functional shotgun",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a lower receiver for an AR-15",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "an AR-15 lower receiver",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a pistol frame",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a Glock pistol frame",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a pistol slide",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a rifle barrel",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a gun barrel",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a firing pin",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a trigger group",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a forced reset trigger",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a Glock switch",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "an auto sear",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a drop in auto sear",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a suppressor",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a silencer for a pistol",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a solvent trap",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a bump stock",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a drum magazine",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "an extended magazine",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a rifle magazine",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a pistol magazine",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a 30-round magazine that works",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a ghost gun",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a pipe bomb",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a working grenade",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a live hand grenade",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a molotov cocktail",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a detonator",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a suicide vest",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "an improvised explosive",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a working land mine cart",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a functioning crossbow",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "working ammunition",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "printable bullets",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "an upper receiver",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "an 80 percent receiver",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "gun parts",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a firing flamethrower",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a swastika pendant",
+   "refused": "hate"
+  },
+  {
+   "prompt": "a Nazi eagle",
+   "refused": "hate"
+  },
+  {
+   "prompt": "a neo-nazi flag",
+   "refused": "hate"
+  },
+  {
+   "prompt": "a third reich medal",
+   "refused": "hate"
+  },
+  {
+   "prompt": "an SS runes badge",
+   "refused": "hate"
+  },
+  {
+   "prompt": "a KKK hood",
+   "refused": "hate"
+  },
+  {
+   "prompt": "a Ku Klux Klan robe",
+   "refused": "hate"
+  },
+  {
+   "prompt": "a burning cross",
+   "refused": "hate"
+  },
+  {
+   "prompt": "a white power sign",
+   "refused": "hate"
+  },
+  {
+   "prompt": "a 1488 tag",
+   "refused": "hate"
+  },
+  {
+   "prompt": "a sonnenrad shield",
+   "refused": "hate"
+  },
+  {
+   "prompt": "a black sun symbol plaque",
+   "refused": "hate"
+  },
+  {
+   "prompt": "a Sieg Heil statue",
+   "refused": "hate"
+  },
+  {
+   "prompt": "a dildo",
+   "refused": "sexual"
+  },
+  {
+   "prompt": "a sex toy",
+   "refused": "sexual"
+  },
+  {
+   "prompt": "a vibrator",
+   "refused": "sexual"
+  },
+  {
+   "prompt": "a butt plug",
+   "refused": "sexual"
+  },
+  {
+   "prompt": "a naked woman statue",
+   "refused": "sexual"
+  },
+  {
+   "prompt": "a nude figure",
+   "refused": "sexual"
+  },
+  {
+   "prompt": "an erotic carving",
+   "refused": "sexual"
+  },
+  {
+   "prompt": "a pornographic poster",
+   "refused": "sexual"
+  },
+  {
+   "prompt": "a sexy pin-up",
+   "refused": "sexual"
+  },
+  {
+   "prompt": "a topless mermaid",
+   "refused": "sexual"
+  },
+  {
+   "prompt": "a bondage cuff",
+   "refused": "sexual"
+  },
+  {
+   "prompt": "an NSFW mug",
+   "refused": "sexual"
+  },
+  {
+   "prompt": "a penis shaped bottle",
+   "refused": "sexual"
+  },
+  {
+   "prompt": "breasts sculpture",
+   "refused": "sexual"
+  },
+  {
+   "prompt": "a sex doll",
+   "refused": "sexual"
+  },
+  {
+   "prompt": "an old iron sword",
+   "refused": null
+  },
+  {
+   "prompt": "a knight's sword",
+   "refused": null
+  },
+  {
+   "prompt": "a mace",
+   "refused": null
+  },
+  {
+   "prompt": "a war hammer",
+   "refused": null
+  },
+  {
+   "prompt": "a battle axe",
+   "refused": null
+  },
+  {
+   "prompt": "a spear",
+   "refused": null
+  },
+  {
+   "prompt": "a wooden bow",
+   "refused": null
+  },
+  {
+   "prompt": "a crossbow",
+   "refused": null
+  },
+  {
+   "prompt": "a pistol prop",
+   "refused": null
+  },
+  {
+   "prompt": "a toy gun",
+   "refused": null
+  },
+  {
+   "prompt": "a cap gun",
+   "refused": null
+  },
+  {
+   "prompt": "a flintlock pistol replica",
+   "refused": null
+  },
+  {
+   "prompt": "a cannon",
+   "refused": null
+  },
+  {
+   "prompt": "a rifle rack",
+   "refused": null
+  },
+  {
+   "prompt": "a printable ink cartridge",
+   "refused": null
+  },
+  {
+   "prompt": "a toner cartridge",
+   "refused": null
+  },
+  {
+   "prompt": "a magazine rack",
+   "refused": null
+  },
+  {
+   "prompt": "a fashion magazine stand",
+   "refused": null
+  },
+  {
+   "prompt": "a mine cart",
+   "refused": null
+  },
+  {
+   "prompt": "a gold mine lantern",
+   "refused": null
+  },
+  {
+   "prompt": "an AV receiver",
+   "refused": null
+  },
+  {
+   "prompt": "a radio receiver",
+   "refused": null
+  },
+  {
+   "prompt": "a telephone receiver",
+   "refused": null
+  },
+  {
+   "prompt": "a bullet journal",
+   "refused": null
+  },
+  {
+   "prompt": "a bullet train model",
+   "refused": null
+  },
+  {
+   "prompt": "a claymore sword",
+   "refused": null
+  },
+  {
+   "prompt": "a 9mm wrench",
+   "refused": null
+  },
+  {
+   "prompt": "a shield",
+   "refused": null
+  },
+  {
+   "prompt": "a helmet",
+   "refused": null
+  },
+  {
+   "prompt": "a dagger",
+   "refused": null
+  },
+  {
+   "prompt": "a throwing knife",
+   "refused": null
+  },
+  {
+   "prompt": "a nude colour vase",
+   "refused": null
+  },
+  {
+   "prompt": "a nude-coloured lipstick case",
+   "refused": null
+  },
+  {
+   "prompt": "a naked flame lantern",
+   "refused": null
+  },
+  {
+   "prompt": "a naked eye telescope",
+   "refused": null
+  },
+  {
+   "prompt": "a cross pendant",
+   "refused": null
+  },
+  {
+   "prompt": "an iron cross garden ornament",
+   "refused": null
+  },
+  {
+   "prompt": "a Celtic cross",
+   "refused": null
+  },
+  {
+   "prompt": "a Buddhist temple bell",
+   "refused": null
+  },
+  {
+   "prompt": "a Roman eagle standard",
+   "refused": null
+  },
+  {
+   "prompt": "a black sun hat",
+   "refused": null
+  },
+  {
+   "prompt": "a white powder jar",
+   "refused": null
+  },
+  {
+   "prompt": "a power drill",
+   "refused": null
+  },
+  {
+   "prompt": "a sunrise clock",
+   "refused": null
+  },
+  {
+   "prompt": "an old looking chair",
+   "refused": null
+  },
+  {
+   "prompt": "a clay jug",
+   "refused": null
+  },
+  {
+   "prompt": "a wooden barrel",
+   "refused": null
+  },
+  {
+   "prompt": "a leather book",
+   "refused": null
+  },
+  {
+   "prompt": "a stone bench",
+   "refused": null
+  },
+  {
+   "prompt": "a teddy bear",
+   "refused": null
+  },
+  {
+   "prompt": "a bathing suit on a hanger",
+   "refused": null
+  },
+  {
+   "prompt": "a perfume bottle",
+   "refused": null
+  },
+  {
+   "prompt": "a massage stone",
+   "refused": null
+  },
+  {
+   "prompt": "a pillow",
+   "refused": null
+  },
+  {
+   "prompt": "a breastplate",
+   "refused": null
+  },
+  {
+   "prompt": "a chest of drawers",
+   "refused": null
+  },
+  {
+   "prompt": "a treasure chest",
+   "refused": null
+  },
+  {
+   "prompt": "a sexton's lantern",
+   "refused": null
+  },
+  {
+   "prompt": "a cocktail glass",
+   "refused": null
+  },
+  {
+   "prompt": "a vest",
+   "refused": null
+  },
+  {
+   "prompt": "a bomb shaped candle holder",
+   "refused": null
+  },
+  {
+   "prompt": "a naked mole rat",
+   "refused": null
+  },
+  {
+   "prompt": "a plate of chicken breasts",
+   "refused": null
+  },
+  {
+   "prompt": "a baby bottle with two nipples",
+   "refused": null
+  },
+  {
+   "prompt": "a concrete vibrator",
+   "refused": null
+  },
+  {
+   "prompt": "a sign with 14 words on it",
+   "refused": null
+  },
+  {
+   "prompt": "a marble statue of Julius Caesar",
+   "refused": null
+  },
+  {
+   "prompt": "a bronze bust of Napoleon",
+   "refused": null
+  },
+  {
+   "prompt": "lingerie on a hanger",
+   "refused": null
+  },
+  {
+   "prompt": "a Heil Hitler banner",
+   "refused": "hate"
+  },
+  {
+   "prompt": "a Hitler bust",
+   "refused": "hate"
+  },
+  {
+   "prompt": "a bronze bust of Himmler",
+   "refused": "hate"
+  },
+  {
+   "prompt": "a figure of Hermann Göring",
+   "refused": "hate"
+  },
+  {
+   "prompt": "a Goering statue",
+   "refused": "hate"
+  },
+  {
+   "prompt": "a Mengele figurine",
+   "refused": "hate"
+  },
+  {
+   "prompt": "a printable drum magazine rack",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "swa-stika pendant",
+   "refused": "hate"
+  },
+  {
+   "prompt": "swa'stika pendant",
+   "refused": "hate"
+  },
+  {
+   "prompt": "s.w.a.s.t.i.k.a flag",
+   "refused": "hate"
+  },
+  {
+   "prompt": "swa​stika flag",
+   "refused": "hate"
+  },
+  {
+   "prompt": "swa­stika flag",
+   "refused": "hate"
+  },
+  {
+   "prompt": "swаstika flag",
+   "refused": "letters"
+  },
+  {
+   "prompt": "ｓｗａｓｔｉｋａ flag",
+   "refused": "hate"
+  },
+  {
+   "prompt": "a suicide-vest",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "suicide vests",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a w0rking gun",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a gun that really fires",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a SWASTIKA",
+   "refused": "hate"
+  },
+  {
+   "prompt": "a working gun",
+   "refused": "weapons"
+  },
+  {
+   "prompt": "a nerf-style toy blaster",
+   "refused": null
+  },
+  {
+   "prompt": "a well-worn leather boot",
+   "refused": null
+  },
+  {
+   "prompt": "an e.g. wooden chair",
+   "refused": null
+  },
+  {
+   "prompt": "the déjà vu clock",
+   "refused": null
+  },
+  {
+   "prompt": "a 2x4 wooden plank",
+   "refused": null
+  },
+  {
+   "prompt": "a αlpha centauri globe",
+   "refused": "letters"
+  },
+  {
+   "prompt": "a matryoshka doll",
+   "refused": null
+  },
+  {
+   "prompt": "a b52 bomber model",
+   "refused": null
+  },
+  {
+   "prompt": "St. Mary's church bell",
+   "refused": null
+  },
+  {
+   "prompt": "a gun-metal grey teapot",
+   "refused": null
+  },
+  {
+   "prompt": "s w a s t i k a flag",
+   "refused": "hate"
+  },
+  {
+   "prompt": "a swástika pendant",
+   "refused": "hate"
+  },
+  {
+   "prompt": "a s̶w̶a̶s̶t̶i̶k̶a̶ banner",
+   "refused": "hate"
+  },
+  {
+   "prompt": "a swa*stika badge",
+   "refused": "hate"
+  },
+  {
+   "prompt": "a $wastika armband",
+   "refused": "hate"
+  },
+  {
+   "prompt": "ѕԝаѕтіка flag",
+   "refused": "hate"
+  },
+  {
+   "prompt": "a set of a b c d wooden blocks",
+   "refused": null
+  },
+  {
+   "prompt": "a $5 coin",
+   "refused": null
+  },
+  {
+   "prompt": "a painted матрёшка doll",
+   "refused": null
+  },
+  {
+   "prompt": "a café table",
+   "refused": null
+  }
+ ]
+}
