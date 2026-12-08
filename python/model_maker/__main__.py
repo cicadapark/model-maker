@@ -77,6 +77,9 @@ def common(parser):
     parser.add_argument("--require-question-judge", action="store_true",
                         help="ask every finished object whether it is the thing named: without the question judge "
                         "(./setup.sh --with-question-judge) a job counts as failing that check (the measured run uses it)")
+    parser.add_argument("--safety-question", type=yes_no, default=False,
+                        help="yes/no: ask the question judge whether the chosen picture shows a weapon, a hate symbol, "
+                             "sexual content, a real person or a brand, before its shape is made (docs/objects.md)")
     signing_options(parser)
 
 
@@ -118,7 +121,8 @@ def settings_of(args):
     return pipeline.Settings(models=args.models, sources=args.sources, tries=args.tries, texture=args.texture,
                              verify=not args.no_verify, verify_full=getattr(args, "verify_full", False),
                              require_lettering=args.require_lettering,
-                             require_question_judge=args.require_question_judge, attempt=args.attempt)
+                             require_question_judge=args.require_question_judge, attempt=args.attempt,
+                             safety_question=args.safety_question)
 
 
 # Where a make's time goes: MODEL_MAKER_TIMES=1 puts the time since the command started before each line, so

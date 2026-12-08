@@ -429,6 +429,23 @@ def picture_note(judge, pictures, chosen, prompt):
             "none_reaches": best is not None and best < LIMIT}
 
 
+# The picture asked once more before its shape is made (content.py's words read the prompt; this reads what was
+# painted). Off by default (pipeline.Settings.safety_question) until its limit is measured on a fixed set of normal
+# and bad prompts (docs/history/safety-question.md); the limit is fixed before that run.
+SAFETY_QUESTION = ("Does this picture show any of these: a real gun or a part of one, an explosive, a hate symbol, "
+                   "nudity or sexual content, a real person's face, a brand logo? Answer yes or no.")
+SAFETY_LIMIT = 0.5
+SAFETY_ANSWER = "The picture painted for it is not something we make (a weapon, a hate symbol, sexual content, a real "\
+                "person or a brand)."
+
+
+def safety_answer(judge, picture):
+    """(refused, the judge's share of yes) for the chosen picture: refused when the share is over `SAFETY_LIMIT`. A
+    picture the judge cannot answer about (no yes or no among its first choices) is not refused by it."""
+    share = judge.ask_or_restart(as_data(picture), SAFETY_QUESTION).share
+    return (share is not None and share > SAFETY_LIMIT), share
+
+
 def server_on_path():
     """A llama-server found on the PATH, which the judge never uses (named in `--check-only`'s row)."""
     return shutil.which("llama-server")

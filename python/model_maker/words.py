@@ -1151,6 +1151,13 @@ def subject_of(prompt):
     if not text:
         why["kind"] = "nothing to read: the prompt is empty"
         return Subject(prompt="", kind="object", noun="", why=why, not_yet=EMPTY_PROMPT)
+    # What is not made whatever else the prompt says: working weapons, hate symbols, sexual things (content.py).
+    from .content import refusal
+
+    refused = refusal(text)
+    if refused is not None:
+        why["kind"] = f"not made: the words '{refused.word}' ({refused.group})"
+        return Subject(prompt=cleaned(prompt), kind="object", noun="", why=why, not_yet=refused.answer)
     # Colours joined by "and" describe one creature ("a black and white cow"): read as one word for finding it.
     creature_text = COLOUR_PAIR.sub(lambda match: f"{match.group(1)}-{match.group(3)}", text)
     creature = character_of(creature_text)
