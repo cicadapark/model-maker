@@ -42,7 +42,8 @@ the camera is made turned in 3D, and a turned head breaks walking and every othe
 decide this more than anything after them, so the four-legged words ask for an exact side profile, the head in
 profile too, the camera level with the back.
 
-Measured on 22 Nov 2026, two blind judges looking at each made shape from above and head-on, four tries a name:
+Measured on 22 Nov 2026, two blind judges looking at each made shape from above and head-on, four tries a name. The
+judges here and below are AI models, each judging alone and blind to how each shape was made.
 
 | Animals | Exact side view | Earlier words | Show-stance words |
 |---|---|---|---|
@@ -156,7 +157,7 @@ makes mixed in (all 24 judged broken). A name is listed when it worked on at lea
 listed: 13 species, three of them also asked by another word (kitty, puppy, hog). The pug worked 3 of 3 and is not
 listed: breeds are not promised.
 
-**The proof run.** The 16 listed names, made once on a seed never run, judged by two fresh blind judges with the
+**The proof run.** The 16 listed names, made once on a seed never run, judged by two fresh blind AI judges with the
 known-bad makes mixed in again. The bar, set before the run: works on at least 12 of the 16, and at most 2 made but
 not working. Result: **works on 15 of 16, none made but not working**; the jaguar was refused by the lettering check
 (nothing made); all 24 known-bad makes judged broken.
