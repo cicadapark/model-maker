@@ -37,7 +37,7 @@ class TheReportsTimes(unittest.TestCase):
     def said(self, environ):
         out = io.StringIO()
         with mock.patch.dict(os.environ, environ, clear=False), contextlib.redirect_stdout(out), \
-                mock.patch.object(command.time, "monotonic", return_value=command._STARTED + 75.25):
+                mock.patch.object(command.time, "monotonic", return_value=command._STARTED + 75.21):
             command.report("shape model loaded in 10 s")
         return out.getvalue()
 
