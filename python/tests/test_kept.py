@@ -250,8 +250,11 @@ class RunInTheLedger(OwnLedger):
     def test_a_stages_time_leaves_out_a_model_loading_inside_it(self):
         job = self.chair_job()
         with ledger.stage(job, "paint", None) as found:
+            # The loading's own measured time, as the pipeline gives it: a busy runner's 0.5 s sleep took about 0.8 s
+            # (Windows CI, 11 Dec 2026), and a fixed 0.5 left the rest counted as the stage's.
+            loading = time.perf_counter()
             time.sleep(0.5)
-            found[ledger.NOT_THE_STAGES] = 0.5
+            found[ledger.NOT_THE_STAGES] = time.perf_counter() - loading
         line, = ledger.read()
         self.assertLess(line["seconds"], 0.3)
         self.assertNotIn(ledger.NOT_THE_STAGES, line)
