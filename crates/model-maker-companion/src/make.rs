@@ -961,18 +961,28 @@ time.sleep(600)
         };
         let mut making = Making::start(&launcher_copy, &repository, &form).unwrap();
         let pids_file = making.out.join("pids.json");
+        // Until the stand-in has written its ids whole. A busy CI runner took over 30 s to start the launcher, Python
+        // and the grandchild (main, 11 Dec 2026), so the wait is two minutes and its end is said plainly.
         let since = Instant::now();
-        while !pids_file.is_file() && since.elapsed() < Duration::from_secs(30) {
+        let pids: Value = loop {
+            let written = std::fs::read_to_string(&pids_file)
+                .ok()
+                .and_then(|text| serde_json::from_str::<Value>(&text).ok());
+            if let Some(pids) = written {
+                break pids;
+            }
+            assert!(
+                since.elapsed() < Duration::from_secs(120),
+                "no pids.json from the stand-in after two minutes: {:?}",
+                making.running.lines()
+            );
             assert!(
                 making.poll(),
                 "the make ended early: {:?}",
                 making.running.lines()
             );
             std::thread::sleep(Duration::from_millis(100));
-        }
-        std::thread::sleep(Duration::from_millis(300));
-        let pids: Value =
-            serde_json::from_str(&std::fs::read_to_string(&pids_file).unwrap()).unwrap();
+        };
         let three = [
             ("launcher", making.running.id()),
             ("python", pids["interpreter"].as_u64().unwrap() as u32),
