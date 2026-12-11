@@ -118,7 +118,7 @@ The limits:
   come later. Birds, fish, snakes, insects and the rest are answered by name ("Birds come later").
   [`docs/animals.md`](docs/animals.md)
 - The proof, once, on a seed never run before: of the 16 names on the published list (13 species), 15 came out right by
-  two blind judges, none came out wrong, and one (the jaguar) was refused by the lettering check; 24 known-bad makes
+  two blind AI judges, none came out wrong, and one (the jaguar) was refused by the lettering check; 24 known-bad makes
   mixed in were all judged broken. The list and how it was judged are in [`docs/animals.md`](docs/animals.md#the-proof).
 - **Objects read a little differently from 0.4.0**, with animals switched on or off. Of 7,679 prompts read through both
   versions, about 130 that 0.4.0 made are now read as animals ("a hog", "a salmon", "a northern pike"); about 60 that
