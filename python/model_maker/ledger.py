@@ -134,13 +134,16 @@ def stage(job, name, settings):
     except BaseException as error:
         aborted(job, name, error, settings, time.time() - started)
         raise
+    # The stage ends here: asking the card for its peak below is the ledger's own work, and slow where the card's
+    # library is only being loaded (about 0.4 s on a CPU-only Windows runner, 11 Dec 2026).
+    seconds = time.time() - started
     not_its_work = found.pop(NOT_THE_STAGES, 0.0)
     peak = _card_peak_mb()
     if _RUN is not None and peak is not None:
         _RUN["peak_card_mb"] = max(_RUN["peak_card_mb"] or 0, peak)
     pinned = _pinned_peak_mb()
     append({**about(job, settings), "event": "stage", "stage": name,
-            "seconds": round(time.time() - started - not_its_work, 1), "peak_card_mb": peak,
+            "seconds": round(seconds - not_its_work, 1), "peak_card_mb": peak,
             **({"pinned_peak_mb": pinned, "pid": os.getpid()} if pinned else {}), **found})
 
 
