@@ -407,7 +407,25 @@ jobs:
           pattern: model-maker-*-unsigned
           path: release
           merge-multiple: true
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+      # Sigstore's public log answers some requests with an HTTP 500 (3 of 5 tries on 11 Dec 2026), which turned main
+      # red with nothing wrong in it: two more tries, a minute and then two apart, before the job fails.
+      - id: first
+        continue-on-error: true
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-path: release/*-unsigned.*
+      - if: steps.first.outcome == 'failure'
+        run: sleep 60
+      - id: second
+        if: steps.first.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-path: release/*-unsigned.*
+      - if: steps.second.outcome == 'failure'
+        run: sleep 120
+      - if: steps.second.outcome == 'failure'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
         with:
           subject-path: release/*-unsigned.*
 
