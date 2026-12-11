@@ -204,7 +204,9 @@ pub fn readable() -> Vec<PathBuf> {
         .collect()
 }
 
-/// `readable()`, with the models and sources `command` is given (run.rs sets them when they are the checkout's).
+/// `readable()`, with the models and sources `command` is given (run.rs sets them when they are the checkout's). Only the
+/// Linux and Windows sandboxes read it (macOS has none yet).
+#[cfg(any(target_os = "linux", windows))]
 fn readable_for(command: &Command) -> Vec<PathBuf> {
     let mut folders = readable();
     folders.extend(command.get_envs().filter_map(|(name, value)| {
