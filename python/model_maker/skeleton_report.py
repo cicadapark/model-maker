@@ -22,6 +22,12 @@ COLUMNS = 100
 HEAD_SAMPLES = 60000
 # The head line runs through the columns beyond the neck joint by at least this share of the way to the farthest point.
 HEAD_FROM = 0.3
+# The head check (12 Dec 2026): the surface ahead of the neck joint, mirrored across the body's middle plane (upright,
+# through spine_1 and spine_3), is this far from the real surface on average, over the head's length, or less. Ears and
+# horns are pairs, so they mirror; a head turned to one side does not. Against two blind judges on animals it was not
+# tuned on: 27 of 29 alike, no straight head called turned (threshold chosen on 28 others).
+HEAD_TURNED = 0.142
+HEAD_CHECK_SAMPLES = 40000
 SIDE = 512
 SPINE_COLOUR = (30, 90, 200)
 HEAD_COLOUR = (200, 30, 30)
@@ -113,6 +119,49 @@ def record_of(skeleton):
                         "position": [round(float(v), 6) for v in joint]} for name, parent, joint in skeleton["bones"]],
             "not_read": skeleton["not_read"], "fit_percent": skeleton["fit"]["fit_percent"],
             "fit_parts": skeleton["fit"]["parts"], "note": PREVIEW_WORDS}
+
+
+def head_asymmetry(points, joints):
+    """How far the head's surface (the `points` ahead of the neck joint) is from its own mirror image about the body's
+    middle plane, as a share of the head's length; None when there is no head ahead of the neck."""
+    from scipy.spatial import cKDTree
+
+    spine_1, spine_3, neck = (np.asarray(joints[name], float) for name in ("spine_1", "spine_3", "neck"))
+    forward = spine_3 - spine_1
+    forward[1] = 0.0
+    if not np.linalg.norm(forward):
+        return None
+    forward /= np.linalg.norm(forward)
+    if np.dot(np.asarray(joints["head"], float) - spine_1, forward) < 0:
+        forward = -forward
+    side = np.cross([0.0, 1.0, 0.0], forward)
+    middle = (spine_1 + spine_3) / 2
+    ahead = (points - neck) @ forward
+    head = points[ahead > 0]
+    length = float(ahead.max()) if len(ahead) else 0.0
+    if len(head) < 50 or length <= 0:
+        return None
+    mirrored = head - 2 * ((head - middle) @ side)[:, None] * side
+    distances, _ = cKDTree(head).query(mirrored)
+    return float(distances.mean() / length)
+
+
+def head_check(corners, triangles, record):
+    """The "head straight" check from a fitted skeleton's record; None when the skeleton was refused or broke."""
+    from .picture_checks import Check
+
+    joints = {joint["name"]: joint["position"] for joint in (record or {}).get("joints", [])}
+    if not all(name in joints for name in ("spine_1", "spine_3", "neck", "head")):
+        return None
+    points = samples(np.asarray(corners, float), np.asarray(triangles), count=HEAD_CHECK_SAMPLES)
+    value = head_asymmetry(points, joints)
+    if value is None:
+        return None
+    passed = value < HEAD_TURNED
+    words = ("the head is straight, in line with the body (seen from above, its two sides mirror each other)" if passed
+             else "the head is turned to one side (its two sides do not mirror each other about the body's middle); "
+                  "make it again from new seeds with --attempt 1")
+    return Check("head straight", value, HEAD_TURNED, "of the head's length", passed, words)
 
 
 def made(corners, triangles):

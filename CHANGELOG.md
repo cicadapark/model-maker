@@ -4,6 +4,12 @@ Each version's full note is on its release page (github.com/cicadapark/model-mak
 each are in [`docs/results.md`](docs/results.md), [`docs/objects.md`](docs/objects.md) and
 [`docs/history/`](docs/history/README.md).
 
+## 0.7.1
+
+- **Turned heads are found.** A four-legged animal whose head is turned to one side now fails a new check, "head
+  straight", instead of passing: its head's two sides must mirror each other about the body's middle
+  ([docs/animals.md](docs/animals.md#the-skeleton-preview)). Make it again with `--attempt 1`.
+
 ## 0.7.0
 
 - **`model-maker connect`.** Your PC makes the models you ask for on the studio page (cicadapark.com/model-maker-studio),

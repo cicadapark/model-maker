@@ -841,6 +841,15 @@ def finished(job, settings, report=print):
         except question_judge.ASK_ERRORS as error:
             job.record["question_judge"]["pictures"] = {"judged": False, "why": f"{type(error).__name__}: {error}"}
     paint_checks = [*paint_checks, asked_check]
+    # A four-legged animal's skeleton (0.6, a preview), fitted on the .glb's own corners before the verdict: its head
+    # is checked on it ("head straight", with the shape's checks; skeleton_report.head_check). Shown in the report and
+    # kept beside the .glb below; the .glb itself carries no joints yet.
+    skeleton = skeleton_pictures = None
+    if skeleton_report.is_four_legged(subject):
+        skeleton, skeleton_pictures = skeleton_report.made(baked["corners"], baked["triangles"])
+        head = skeleton_report.head_check(baked["corners"], baked["triangles"], skeleton)
+        if head is not None:
+            checks = [*checks, head]
     grouped = {"picture": [c.as_dict() for c in picture_result.checks], "shape": [c.as_dict() for c in checks],
                "paint": [c.as_dict() for c in paint_checks]}
     every = [c for group in grouped.values() for c in group]
@@ -913,11 +922,8 @@ def finished(job, settings, report=print):
         if job.has(os.path.join("views", f"view-{k}.png")):
             pictures[f"views-{k}.png"] = (pages.thumbnail(Image.open(job.path("views", f"view-{k}.png")), 200),
                                           f"painted view {k}")
-    # A four-legged animal's skeleton (0.6, a preview): fitted on the .glb's own corners, shown in the report, kept
-    # beside the .glb; the .glb itself carries no joints yet.
-    skeleton = None
-    if skeleton_report.is_four_legged(subject):
-        skeleton, skeleton_pictures = skeleton_report.made(baked["corners"], baked["triangles"])
+    # The skeleton fitted above: its pictures in the report, its file beside the .glb.
+    if skeleton is not None:
         pictures.update(skeleton_pictures)
         written(job.path(f"{slug}.skeleton.json"), lambda path: skeleton_report.file_written(path, skeleton))
     # Every picture of the job with its content credentials: the report's written signed, any made before model-maker

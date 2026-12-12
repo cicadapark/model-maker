@@ -1,5 +1,15 @@
 # Results, limits and what is not here yet
 
+## 0.7.1: a turned head fails a check
+
+**"head straight"** ([animals](animals.md#the-skeleton-preview)). About one animal in five came out with its head
+turned to one side and still passed every check. The new check mirrors the head across the body's middle and measures
+how far the mirror image is from the real head. We picked its limit, 0.142 of the head's length, on 28 animals two
+AI judges had called turned or straight from plain pictures, then tried it on 29 others: it agreed with the judges on
+27 and called no straight head turned. It reads the same on the skeleton 0.7.x fits in every make. In four real makes
+(a cow, a goat, a zebra, a labrador dog) it took 0.04 s each; it failed the cow at 0.169, whose head sits a little to
+one side, and passed the others at about 0.06. A turned animal is not fixed: make it again with `--attempt 1`.
+
 ## 0.7.0: models made on your own PC from the studio page, and what is not made
 
 **`model-maker connect`** ([connect](connect.md)). A fresh Linux account set up from the repository paired with the
