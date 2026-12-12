@@ -206,3 +206,10 @@ kind = "ai"
 models = "object"
 version = "0.3.1"
 why = "a stone lion model-maker made, seen from four of the eight sides its report shows"
+
+[[picture]]
+path = "0.7.1/cow-head-turned.webp"
+kind = "ai"
+models = ["ernie-image-turbo", "birefnet", "triposg", "mv-adapter-ig2mv-sdxl", "sdxl-base-1.0", "sdxl-vae-fp16-fix"]
+version = "0.7.1"
+why = "a cow model-maker made, unpainted, from above and from behind: its head sits a little to one side, and 0.7.1's head check fails it"

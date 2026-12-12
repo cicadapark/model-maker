@@ -76,6 +76,16 @@ The fit says how well the bones sit inside the body, in %, for the whole skeleto
 - the head seen from above: a blue line along the body's middle between the hips and the shoulders, a red line along
   the head's. Two lines far out of line mean the head is turned. model-maker does not straighten it.
 
+From 0.7.1 the head is also checked, with the other checks ("head straight"): the head's surface (ahead of the neck
+joint) is mirrored across the body's middle, the upright plane through the hips and the shoulders, and the mirrored
+surface must lie within 0.142 of the head's length of the real one on average. Ears and horns come in pairs, so they
+mirror; a head turned to one side does not. Two AI judges saw only plain pictures of 29 animals from above, not the
+measure; the check agreed with them on 27 and called no straight head turned. An animal whose head is turned fails
+this check; make it again from new seeds with `--attempt 1`. With no skeleton (it was refused), the head is not
+checked.
+
+![A cow from above and from behind: its head sits a little to one side of the spine, so it fails "head straight" (0.169 against 0.142)](images/0.7.1/cow-head-turned.webp)
+
 ![A fox's x-ray from its 0.6.0 report: the skeleton over the faded fox from the side, an end and above](images/0.6.0/fox-skeleton.webp)
 
 ![The same fox from above: the blue body line and the red head line run in line, so the head is straight](images/0.6.0/fox-head-above.webp)
