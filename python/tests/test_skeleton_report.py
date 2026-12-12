@@ -98,3 +98,49 @@ class SkeletonReportTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HeadCheckTests(unittest.TestCase):
+    """The "head straight" check (skeleton_report.head_check, 12 Dec 2026)."""
+
+    JOINTS = {"spine_1": [0.3, 0.8, 0.0], "spine_3": [1.7, 0.8, 0.0], "neck": [2.0, 0.9, 0.0], "head": [2.4, 1.0, 0.0]}
+
+    @staticmethod
+    def head_points(turn_degrees=0.0):
+        rng = np.random.default_rng(7)
+        body = rng.uniform([0.0, 0.5, -0.3], [2.0, 1.1, 0.3], (20000, 3))
+        head = rng.uniform([2.0, 0.8, -0.2], [2.6, 1.2, 0.2], (20000, 3))
+        # The head turned about the upright line through the neck joint.
+        a = np.radians(turn_degrees)
+        x, z = head[:, 0] - 2.0, head[:, 2]
+        head[:, 0], head[:, 2] = 2.0 + x * np.cos(a) - z * np.sin(a), x * np.sin(a) + z * np.cos(a)
+        return np.vstack([body, head])
+
+    def test_a_head_that_mirrors_itself_reads_near_none(self):
+        self.assertLess(skeleton_report.head_asymmetry(self.head_points(), self.JOINTS), 0.05)
+
+    def test_a_head_turned_to_one_side_reads_over_the_limit(self):
+        self.assertGreater(skeleton_report.head_asymmetry(self.head_points(35.0), self.JOINTS),
+                           skeleton_report.HEAD_TURNED)
+
+    def test_the_measure_does_not_care_which_way_the_animal_faces(self):
+        flipped = {name: [-x, y, z] for name, (x, y, z) in self.JOINTS.items()}
+        points = self.head_points(35.0) * [-1.0, 1.0, 1.0]
+        self.assertAlmostEqual(skeleton_report.head_asymmetry(points, flipped),
+                               skeleton_report.head_asymmetry(self.head_points(35.0), self.JOINTS), places=9)
+
+    def test_no_check_without_a_fitted_skeleton(self):
+        corners, triangles = animal()
+        self.assertIsNone(skeleton_report.head_check(corners, triangles, {"refused": "no legs found"}))
+        self.assertIsNone(skeleton_report.head_check(corners, triangles, None))
+
+    def test_the_test_animal_s_straight_head_passes(self):
+        corners, triangles = animal()
+        corners = facing_x(corners)
+        record, _ = skeleton_report.made(corners, triangles)
+        check = skeleton_report.head_check(corners, triangles, record)
+        self.assertIsNotNone(check)
+        self.assertTrue(check.passed, check.words)
+        self.assertEqual(check.name, "head straight")
+        self.assertTrue(check.counted)
+
