@@ -192,3 +192,17 @@ kind = "composite"
 models = ["ernie-image-turbo", "birefnet", "triposg", "mv-adapter-ig2mv-sdxl", "sdxl-base-1.0", "sdxl-vae-fp16-fix"]
 version = "0.6.0"
 why = "the same fox seen from above, faded, with the body's middle line (blue) and the head's (red) our code drew"
+
+[[picture]]
+path = "readme/pair-of-boots.webp"
+kind = "ai"
+models = "object"
+version = "e845821"
+why = "a pair of boots model-maker made: one boot made, the other its mirror image"
+
+[[picture]]
+path = "readme/stone-lion.webp"
+kind = "ai"
+models = "object"
+version = "0.3.1"
+why = "a stone lion model-maker made, seen from four of the eight sides its report shows"
