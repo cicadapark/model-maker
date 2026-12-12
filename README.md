@@ -14,6 +14,26 @@ See them in 3-D, turned round in your browser: **[Model Maker Studio](https://ci
 
 ![Eight 3-D objects made by model-maker, each from the line of text under it: a chair, a barrel, a lantern, a clay jug, a shield, a sword, an axe and a spear](docs/images/examples.webp)
 
+Four-legged animals come out painted and at their true size, standing in one neutral pose
+([`docs/animals.md`](docs/animals.md)):
+
+![Twelve 3-D animals made by model-maker, each from two words, seen from the side: a bear, a bison, a cat, a cheetah, a cougar, a cow, a dog, a fox, a goat, a pig, a sheep and a zebra](docs/images/0.5.0/animals.webp)
+
+Every side is painted to fit the shape, not only the side the first picture shows. "A clay jug", turned round:
+
+![A clay jug made by model-maker, seen from eight sides as it turns: its handle comes round, and the back is painted like the front](docs/images/clay-jug-turning.webp)
+
+"A pair of boots" is one boot and its mirror image, so you get a left and a right. A material before an animal's
+name makes a statue: "a stone lion".
+
+<img src="docs/images/readme/pair-of-boots.webp" height="170" alt="A pair of black leather boots with brown laces made by model-maker: one boot was made, the other is its mirror image">
+<img src="docs/images/readme/stone-lion.webp" height="170" alt="A grey stone lion statue made by model-maker, sitting, seen from the front, the front left, the left side and the back left">
+
+From 0.6.0 each four-legged animal also gets a skeleton fitted to it, shown in its report (a preview: nothing moves
+yet). Here it is over a fox, from the side, from behind and from above:
+
+![A fox made by model-maker, faded grey, seen from the side, from behind and from above, with its fitted skeleton drawn over it: red bones and blue joints along the spine, neck, head and the four legs](docs/images/0.6.0/fox-skeleton.webp)
+
 **On 50 new sealed prompts, 27 of 50 pass every check and are right** on each card (0.2.2: 19 on a 12 GB card, 20 on
 a 16 GB card), and **8 wrong objects pass** on each (0.2.2: 6 and 5), since the fill check is now a note shown in the
 report ([every number, the bar we set ourselves and missed, and the known limits](docs/results.md)).
