@@ -95,6 +95,16 @@ word decided each choice:
 
 `--stands yes/no` and `--symmetric yes/no` override the words.
 
+**A rough line is corrected** (from 0.7.2). When the reading names nothing in a line, `make` and `batch` read it once
+more for typing slips and odd order, and when that names something, make that line and say so, once:
+`Corrected "a sowrd" to "a sword"`. Polite and spoken words around the request go ("can you make me ... please"); a
+word that is no English word and lies one or two letters from exactly one known name becomes that name ("a zebar",
+"a hedgehoog"); describing words after the name go in front of it ("a lantern red old": "a red old lantern"). A line
+the reading names is never changed, and neither is a line that is refused as typed. A wrong guess is said like any
+other ("a katana" is one letter from "a jacana", a bird): make it again with `--as-typed`, which turns the correction
+off. The job's `job.json` and its sidecar keep both lines: `prompt` the one made, `typed` the one typed, and the report
+shows the line as typed under the one made. How often it is right, and how often wrong: [results](results.md).
+
 **Bows are not made yet**: a bow prompt
 is answered that they come later, and nothing is made. A prompt for an animal is answered that animals come in a
 later release, and one for a person or a fantasy creature that characters come after the animals; a prompt that names

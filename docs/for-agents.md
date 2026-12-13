@@ -30,6 +30,7 @@ git clone https://github.com/cicadapark/model-maker && cd model-maker
 ./model-maker make "an old iron sword" --size 0.9
 ./model-maker batch prompts.txt --out DIR       # one prompt a line; run again with the same --out to resume
 ./model-maker make "a wooden stool" --attempt 1 # a refused object made again, from new seeds
+./model-maker make "a sowrd" --as-typed         # made as typed; without it, as "a sword" (said first)
 ./model-maker words "a wooden chess board"      # how a prompt is read, as JSON (no card needed)
 ```
 

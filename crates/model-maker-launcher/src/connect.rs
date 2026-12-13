@@ -202,10 +202,17 @@ pub fn order_of(body: &[u8]) -> Result<Order, String> {
     Ok(order)
 }
 
-/// model-maker's words for the order: `make`, the job's folder, the checked settings, and the prompt after `--`.
+/// model-maker's words for the order: `make`, the job's folder, `--as-typed`, the checked settings, and the prompt
+/// after `--`. The studio corrects a rough line before it sends the order, so the line is made as sent, never
+/// corrected a second time.
 pub fn words_for(order: &Order, out: &Path) -> Vec<OsString> {
     let yes_no = |b: bool| if b { "yes" } else { "no" }.to_string();
-    let mut words: Vec<String> = vec!["make".into(), "--out".into(), out.display().to_string()];
+    let mut words: Vec<String> = vec![
+        "make".into(),
+        "--out".into(),
+        out.display().to_string(),
+        "--as-typed".into(),
+    ];
     if let Some(size) = order.settings.size_m {
         words.extend(["--size".into(), size.to_string()]);
     }
@@ -978,6 +985,18 @@ mod tests {
         assert_eq!(&words[dashes + 1..], ["--out /etc"]);
         assert_eq!(&words[..3], ["make", "--out", "/w/j"]);
         assert!(words.windows(2).any(|pair| pair == ["--stands", "no"]));
+    }
+
+    #[test]
+    fn a_studio_line_is_made_as_sent_never_corrected_again() {
+        let order = order_of(&order_json("a sowrd", "")).unwrap();
+        let words: Vec<String> = words_for(&order, Path::new("/w/j"))
+            .into_iter()
+            .map(|w| w.into_string().unwrap())
+            .collect();
+        let dashes = words.iter().position(|w| w == "--").unwrap();
+        assert!(words[..dashes].contains(&"--as-typed".to_string()));
+        assert_eq!(&words[dashes + 1..], ["a sowrd"]);
     }
 
     #[test]

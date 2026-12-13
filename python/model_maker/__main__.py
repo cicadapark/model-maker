@@ -1,6 +1,8 @@
 """model-maker's command line.
 
-    model-maker make "an old looking chair" [--out DIR] [--size 0.9] [--tries 4] ...
+    model-maker make "an old looking chair" [--out DIR] [--size 0.9] [--tries 4] [--as-typed] ...
+                                                         a line that names nothing known is corrected first, and
+                                                         says so (rough.py); --as-typed makes it as typed
     model-maker batch PROMPTS.txt --out DIR [...]       many prompts, stage by stage, a time per object
     model-maker finish DIR [DIR ...]                     the CPU's part again for made jobs (bake, checks, report)
     model-maker inspect MESH --picture PNG --prompt TEXT --out DIR [--size M] [--mask PNG] [--recut]
@@ -80,6 +82,9 @@ def common(parser):
     parser.add_argument("--safety-question", type=yes_no, default=False,
                         help="yes/no: ask the question judge whether the chosen picture shows a weapon, a hate symbol, "
                              "sexual content, a real person or a brand, before its shape is made (docs/objects.md)")
+    parser.add_argument("--as-typed", action="store_true",
+                        help="make each line as typed: no correction of a line that names nothing model-maker knows "
+                             "(by default 'a sowrd' is made as 'a sword', and the run says so)")
     signing_options(parser)
 
 
@@ -142,14 +147,32 @@ def make(args):
 
     # Started by another program that named itself (MODEL_MAKER_WORKER_PID): dies with it.
     die_with_parent()
-    code, _ = made(args.prompt, args.out, args.size, args.stands, args.symmetric, settings_of(args),
-                   args.stages.split(","))
+    prompt = line_to_make(args.prompt, args.as_typed)
+    # The typed line goes with it only when it was corrected: a line made as typed is made exactly as before.
+    typed = {"typed": args.prompt} if prompt != args.prompt else {}
+    code, _ = made(prompt, args.out, args.size, args.stands, args.symmetric, settings_of(args),
+                   args.stages.split(","), **typed)
     return code
 
 
-def made(prompt, out, size, stands, symmetric, settings, stages, kept=None):
+def line_to_make(typed, as_typed=False, say=print):
+    """The line a make goes on with: as typed, or, when the reading names nothing in it, the line rough.py reads it as
+    ("a sowrd": "a sword"), said once. A line refused as typed stays as typed, so it is refused as before."""
+    if as_typed or words.subject_of(typed).not_yet:
+        return typed
+    from . import rough
+
+    corrected = rough.suggested_line(typed)
+    if corrected is None:
+        return typed
+    say(f'Corrected "{typed.strip()}" to "{corrected}"')
+    return corrected
+
+
+def made(prompt, out, size, stands, symmetric, settings, stages, kept=None, typed=None):
     """One object made into `out/<its slug>/`: (the command's exit code, the job or None). `kept`: models kept between
-    jobs by a process that makes many (see kept.py); the run is warm when it holds any already."""
+    jobs by a process that makes many (see kept.py); the run is warm when it holds any already. `typed`: the line as
+    typed, kept in job.json when the make goes on with a corrected one."""
     from . import ledger
 
     # Begun before anything else, so even a thing not made has its own run (not the last job's).
@@ -163,7 +186,7 @@ def made(prompt, out, size, stands, symmetric, settings, stages, kept=None):
         return 2, None
     folder = pipeline.job_folder(out, prompt, size, stands, symmetric, getattr(settings, "attempt", 0))
     try:
-        job = pipeline.Job(folder, prompt, size, stands, symmetric, settings=settings)
+        job = pipeline.Job(folder, prompt, size, stands, symmetric, settings=settings, typed=typed)
     finally:
         # The language model asked for an unlisted thing's size is stopped before the card's stages.
         facts.close(settings)
@@ -195,13 +218,14 @@ def batch(args):
     settings = settings_of(args)
     jobs = {}
     try:
-        for prompt in prompts_in(args.prompts):
+        for typed in prompts_in(args.prompts):
+            prompt = line_to_make(typed, args.as_typed)
             folder = pipeline.job_folder(args.out, prompt, args.size, attempt=settings.attempt)
             if folder in jobs:
                 # The same prompt twice is one job, counted once (two Jobs on one folder would overwrite each other).
                 print(f"{prompt}: asked again; made once ({folder})")
                 continue
-            jobs[folder] = pipeline.Job(folder, prompt, args.size, settings=settings)
+            jobs[folder] = pipeline.Job(folder, prompt, args.size, settings=settings, typed=typed)
     finally:
         # One language model for every unlisted thing's size, stopped before the card's stages.
         facts.close(settings)
