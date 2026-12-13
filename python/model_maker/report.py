@@ -129,7 +129,8 @@ def written(folder, job, checks, measures, pictures, models_used, marking=None, 
                          "head-above")}
     made_by_ai = f"<p>{html.escape(MADE_BY_AI_LINE)}</p>" if marking is not None else ""
     sections = [
-        f"<section><h1>{html.escape(job['prompt'])}</h1><p>{verdict}</p>"
+        f"<section><h1>{html.escape(job['prompt'])}</h1>"
+        f"{typed_words(job)}<p>{verdict}</p>"
         f"<p class='muted'>{html.escape(KIND_WORDS.get(subject['kind'], subject['kind']))}"
         f"{' (' + html.escape(subject['weapon_kind']) + ')' if subject.get('weapon_kind') else ''}; "
         f"{html.escape(size_words)}; size set to {job['size_m']:.2f} m (its largest side; "
@@ -183,6 +184,13 @@ def skeleton_section(skeleton, xray_figure, head_figure):
             f"<div>{xray_figure}</div><div class='row'>{head_figure}</div>"
             "<div class='wide'><table><tr><th>bone</th><th>fit, per check</th></tr>"
             f"{rows}</table></div></section>")
+
+
+def typed_words(job):
+    """The line as typed, when the make went on with a corrected one; else nothing."""
+    if "typed" not in job:
+        return ""
+    return f"<p class='muted'>Corrected from the line as typed, \"{html.escape(job['typed'])}\".</p>"
 
 
 def lettering_words(lettering):

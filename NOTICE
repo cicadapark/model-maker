@@ -82,6 +82,15 @@ none is shipped in this repository. Some of their wheels bundle shared libraries
     CDLA-Permissive-2.0). It signs and reads the pictures' content credentials (C2PA).
   cryptography: its extension module holds OpenSSL 3 (Apache-2.0).
 
+Data in this repository
+-----------------------
+
+  An English word list from SCOWL (Spell Checker Oriented Word Lists; Kevin Atkinson and the other
+    authors its notice names): python/model_maker/english_words.txt, read by python/model_maker/rough.py
+    to tell a typing slip from a real word. Its copyright and permission notice, a permissive licence
+    that allows use, copying, changing, distribution and sale, is kept beside it in
+    python/model_maker/english_words-NOTICE.txt.
+
 Programs it runs when they are installed
 ----------------------------------------
 

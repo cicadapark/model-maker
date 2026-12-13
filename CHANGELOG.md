@@ -4,6 +4,17 @@ Each version's full note is on its release page (github.com/cicadapark/model-mak
 each are in [`docs/results.md`](docs/results.md), [`docs/objects.md`](docs/objects.md) and
 [`docs/history/`](docs/history/README.md).
 
+## 0.7.2
+
+- **Rough lines are corrected.** When the reading names nothing in a line, `make` and `batch` read it once more for
+  typing slips, spoken words and odd order, make the line that reading names, and say so once:
+  `Corrected "a sowrd" to "a sword"`. A line that names something is made exactly as before. `--as-typed` turns the
+  correction off; `job.json`, the sidecar and the report keep the line as typed beside the one made
+  ([docs/objects.md](docs/objects.md#how-a-prompt-is-read), [docs/results.md](docs/results.md)).
+  `model-maker connect` makes each studio line as sent (`--as-typed`): the studio corrects a line before it sends it.
+- **An English word list** (SCOWL, Kevin Atkinson and others; its own permissive licence,
+  `python/model_maker/english_words-NOTICE.txt`) tells a slip from a real word, so a real word is never corrected.
+
 ## 0.7.1
 
 - **Turned heads are found.** A four-legged animal whose head is turned to one side now fails a new check, "head

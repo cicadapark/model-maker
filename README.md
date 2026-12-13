@@ -8,7 +8,9 @@ shields; "a pair of boots" is made as one boot and its mirror image. From 0.5.0 
 ("a fox", "a zebra"), standing at their true size, on Linux or Windows 11 with an NVIDIA card once their painter is
 added (`./setup.sh --with-animals`; on Windows `model-maker.exe setup --with-animals`) ([`docs/animals.md`](docs/animals.md): the 13 listed species and the proof). Every object comes
 with a report of every check and a sidecar naming every model used and its licence. From 0.7.0, `model-maker connect` lets
-your PC make the models you ask for on the studio page, in a sandbox ([`docs/connect.md`](docs/connect.md)).
+your PC make the models you ask for on the studio page, in a sandbox ([`docs/connect.md`](docs/connect.md)). From
+0.7.2 a line with a slip ("a sowrd") is corrected before the make, which says so; `--as-typed` makes it as typed
+([`docs/objects.md`](docs/objects.md#how-a-prompt-is-read)).
 
 See them in 3-D, turned round in your browser: **[Model Maker Studio](https://cicadapark.com/model-maker-studio/)** (cicadapark.com).
 

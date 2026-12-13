@@ -119,7 +119,7 @@ def job_folder(out, prompt, size_m=None, stands=None, symmetric=None, attempt=0)
 class Job:
     """One object's folder and its record (job.json)."""
 
-    def __init__(self, folder, prompt=None, size_m=None, stands=None, symmetric=None, settings=None):
+    def __init__(self, folder, prompt=None, size_m=None, stands=None, symmetric=None, settings=None, typed=None):
         self.folder = folder
         self.set_aside = False
         path = os.path.join(folder, "job.json")
@@ -157,6 +157,9 @@ class Job:
                        "options": {"size_m": size_m, "stands": stands, "symmetric": symmetric}}
         if facts is not None:
             self.record["facts"] = facts
+        # A line corrected before the make (__main__.line_to_make): the line as typed, beside the one made.
+        if typed is not None and words.cleaned(typed) != asked:
+            self.record["typed"] = typed.strip()
         if settings is not None:
             self.record["settings"] = ledger.settings_of(settings)
         os.makedirs(folder, exist_ok=True)
@@ -862,7 +865,8 @@ def finished(job, settings, report=print):
     slug = job["slug"]
     provenance = {
         "made_by": "model-maker", "version": repository_version(), "made_at": job["made_at"],
-        "prompt": job["prompt"], "picture_words": job.record.get("picture", {}).get("prompt"),
+        "prompt": job["prompt"], **({"typed": job.record["typed"]} if "typed" in job.record else {}),
+        "picture_words": job.record.get("picture", {}).get("prompt"),
         "paint_words": words.paint_prompt(subject),
         "paint_steps": job.record.get("paint", {}).get("steps"),
         "picture_lead": job.record.get("picture", {}).get("lead", "floating"),

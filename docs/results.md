@@ -1,5 +1,26 @@
 # Results, limits and what is not here yet
 
+## 0.7.2: rough lines corrected
+
+**A line with a slip is made as the line it meant** ([how a prompt is read](objects.md#how-a-prompt-is-read)). We
+measured the correction on lines written to be rough ("a zebar", "i want one dog brown", "a lantern red old"), each
+beside the clean line it means: one set to build on, and two sets written apart, each kept sealed until the code it
+first measured was fixed. A line counts as right when it is read as the same kind and the same thing as its clean
+twin.
+
+| 60 rough lines | 0.7.1 | 0.7.2 |
+|---|---|---|
+| the set built on | 10 | 52 |
+| sealed set 1 | 15 | 46 |
+| sealed set 2 | 21 | 44 |
+
+On the two sealed sets it corrected 57 lines; 2 of them were wrong ("PLEASE MAKE A KATANA" read as a jacana, a bird;
+"a race horce" read as a horse, not a racehorse). Each correction is said, and `--as-typed` makes the line as typed.
+None of 30 clean lines, none of 20 real but rare English words and none of the studio gallery's 34 prompts was
+changed. A rough line takes about a hundredth of a second more to read. What it does not reach: real English words
+used wrongly ("bare" for a bear), names written apart ("pitch fork"), and describing words it does not know
+("fluffy").
+
 ## 0.7.1: a turned head fails a check
 
 **"head straight"** ([animals](animals.md#the-skeleton-preview)). About one animal in five came out with its head
