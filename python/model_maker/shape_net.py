@@ -147,13 +147,20 @@ def load_vae(device, dtype):
 
 
 def load_denoiser(device, dtype, **choices):
+    import torch
     from safetensors.torch import load_file
 
-    model = Denoiser(**choices)
+    # Built with no memory of its own and given the file's tensors: filling 1.4 billion weights at random first, only
+    # to copy the file's over them, took 9 of its 10 s on a 4-thread host (bar-l2-2). The weights are the same.
+    with torch.device("meta"):
+        model = Denoiser(**choices)
     state = load_file(os.path.join(WEIGHTS, "transformer", "diffusion_pytorch_model.safetensors"))
-    missing, unexpected = model.load_state_dict(state, strict=False)
+    missing, unexpected = model.load_state_dict(state, strict=False, assign=True)
     if missing or unexpected:
         raise SystemExit(f"the denoiser does not match the weights: missing {missing[:5]}, unexpected {unexpected[:5]}")
+    unset = [name for name, tensor in [*model.named_parameters(), *model.named_buffers()] if tensor.is_meta]
+    if unset:
+        raise SystemExit(f"the denoiser has parts its weights do not set: {unset[:5]}")
     return model.to(device, dtype).eval()
 
 

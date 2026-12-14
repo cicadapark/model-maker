@@ -97,6 +97,29 @@ class Export(unittest.TestCase):
         self.assertEqual(len(indices), 3 * len(triangles))
         self.assertEqual(document["asset"]["extras"]["prompt"], "an old iron sword")
 
+    def test_every_written_normal_is_unit_length(self):
+        # Corner 0 is unit, 1 too long, 2 zero on a triangle with area, 3 zero on a triangle with none.
+        corners = np.array([[0, 0, 0], [1, 0, 0], [0, 0, 1], [2, 0, 0], [2, 0, 0], [2, 0, 0]], float)
+        triangles = np.array([[2, 1, 0], [3, 4, 5]])
+        normals = np.array([[0, 1, 0], [0, 3, 0], [0, 0, 0], [0, 0, 0], [0, 1, 0], [0, 1, 0]], float)
+        uvs = np.zeros((6, 2))
+        data = glb.glb_bytes("flat", corners, triangles, normals, uvs, np.full((4, 4, 3), 0.5))
+        document, binary = glb.read_document(data)
+        written = glb.accessor_values(document, binary, document["meshes"][0]["primitives"][0]["attributes"]["NORMAL"])
+        self.assertTrue(np.allclose(np.linalg.norm(written, axis=1), 1.0, atol=1e-6))
+        self.assertEqual(written[0].tolist(), [0.0, 1.0, 0.0])
+        self.assertEqual(written[1].tolist(), [0.0, 1.0, 0.0])
+        self.assertEqual(written[2].tolist(), [0.0, 1.0, 0.0])   # its triangle's normal (2, 1, 0 turns to +Y)
+        self.assertEqual(written[3].tolist(), [0.0, 1.0, 0.0])   # +Y: its triangle has no area
+        normals[2] = 0.0
+        normals[[0, 4, 5]] = [0, 0, -1.0]
+        corners[2] = [0, 0, -1]                                    # now the triangle turns to -Y
+        data = glb.glb_bytes("flat", corners, triangles, normals, uvs, np.full((4, 4, 3), 0.5))
+        document, binary = glb.read_document(data)
+        written = glb.accessor_values(document, binary, document["meshes"][0]["primitives"][0]["attributes"]["NORMAL"])
+        self.assertEqual(written[2].tolist(), [0.0, -1.0, 0.0])
+        self.assertEqual(written[0].tolist(), [0.0, 0.0, -1.0])
+
     def test_a_pair_is_the_one_mesh_placed_twice_mirrored_or_copied_beside_it(self):
         # 16 Nov 2026: a pair (boots) is one object made and its mirror image, an exact match.
         corners, triangles = shapes.sword()
