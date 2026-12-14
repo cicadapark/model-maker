@@ -468,12 +468,13 @@ class SignPictures(unittest.TestCase):
         # Every picture is named as AI-made but these, which no model made: a terminal's text, the pipeline's
         # diagram (drawn by our own page, docs/images/pipeline.html), the charts of measured memory, the pictures
         # of model-maker's own window, the studio page's box for connecting a PC, and the top of a report page (text
-        # only: a line made as corrected).
+        # only: a line made as corrected, and a line made as typed).
         self.assertEqual(set(pictures) - set(chosen),
                          {"qualities/several-things.webp", "pipeline.webp", "0.3.1/judge-memory.webp",
                           "0.3.4/paint-memory-12gb.webp", "0.4.0/window-make-prompt.webp",
                           "0.4.0/window-make-running.webp", "0.4.0/window-make-ended.webp",
-                          "0.7.0/connect-box.webp", "0.7.2/corrected-line-report.webp"})
+                          "0.7.0/connect-box.webp", "0.7.2/corrected-line-report.webp",
+                          "0.7.3/katana-made-as-typed.webp"})
 
 
 class MissingPackages(unittest.TestCase):

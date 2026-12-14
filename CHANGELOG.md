@@ -4,6 +4,13 @@ Each version's full note is on its release page (github.com/cicadapark/model-mak
 each are in [`docs/results.md`](docs/results.md), [`docs/objects.md`](docs/objects.md) and
 [`docs/history/`](docs/history/README.md).
 
+## 0.7.3
+
+- **A name model-maker paints from its own words is never corrected.** "a katana" was read as "a jacana", a bird one
+  letter away, and "a umbrella stand" as "an umbrella"; now every name in
+  [names the picture model misses](docs/names-the-picture-model-misses.md) is made as typed. The second sealed set:
+  45 of 60 read right (44 before), no other line changed.
+
 ## 0.7.2
 
 - **Rough lines are corrected.** When the reading names nothing in a line, `make` and `batch` read it once more for
