@@ -12,10 +12,11 @@ twin.
 |---|---|---|
 | the set built on | 10 | 52 |
 | sealed set 1 | 15 | 46 |
-| sealed set 2 | 21 | 44 |
+| sealed set 2 | 21 | 45 |
 
-On the two sealed sets it corrected 57 lines; 2 of them were wrong ("PLEASE MAKE A KATANA" read as a jacana, a bird;
-"a race horce" read as a horse, not a racehorse). Each correction is said, and `--as-typed` makes the line as typed.
+On the two sealed sets it corrected 56 lines; 1 of them was wrong ("a race horce" read as a horse, not a racehorse).
+Up to 0.7.2 it also read "PLEASE MAKE A KATANA" as a jacana, a bird; from 0.7.3 a name model-maker paints from its own
+words is never corrected. Each correction is said, and `--as-typed` makes the line as typed.
 None of 30 clean lines, none of 20 real but rare English words and none of the studio gallery's 34 prompts was
 changed. A rough line takes about a hundredth of a second more to read. What it does not reach: real English words
 used wrongly ("bare" for a bear), names written apart ("pitch fork"), and describing words it does not know

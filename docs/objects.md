@@ -100,9 +100,10 @@ more for typing slips and odd order, and when that names something, make that li
 `Corrected "a sowrd" to "a sword"`. Polite and spoken words around the request go ("can you make me ... please"); a
 word that is no English word and lies one or two letters from exactly one known name becomes that name ("a zebar",
 "a hedgehoog"); describing words after the name go in front of it ("a lantern red old": "a red old lantern"). A line
-the reading names is never changed, and neither is a line that is refused as typed. A wrong guess is said like any
-other ("a katana" is one letter from "a jacana", a bird): make it again with `--as-typed`, which turns the correction
-off. The job's `job.json` and its sidecar keep both lines: `prompt` the one made, `typed` the one typed, and the report
+the reading names is never changed, and neither is a line that is refused as typed, nor one holding a name
+model-maker paints from its own words ([names the picture model misses](names-the-picture-model-misses.md)): "a katana"
+stays a katana, not "a jacana", a bird one letter away (from 0.7.3). A wrong guess is said like any other ("a race
+horce" read as a horse, not a racehorse): make it again with `--as-typed`, which turns the correction off. The job's `job.json` and its sidecar keep both lines: `prompt` the one made, `typed` the one typed, and the report
 shows the line as typed under the one made. How often it is right, and how often wrong: [results](results.md).
 
 **Bows are not made yet**: a bow prompt

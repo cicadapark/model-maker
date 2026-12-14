@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from model_maker import __main__ as command, pipeline
+from model_maker import __main__ as command, pipeline, rough, words
 
 
 class LineToMake(unittest.TestCase):
@@ -29,10 +29,14 @@ class LineToMake(unittest.TestCase):
     def test_a_line_refused_as_typed_stays_refused(self):
         self.assertEqual(self.corrected("a swastika"), ("a swastika", []))
 
-    def test_a_wrong_guess_is_said_and_as_typed_undoes_it(self):
-        # "katana" is no word of the list and one slip from "jacana", a bird: corrected, said, then refused as a bird.
-        self.assertEqual(self.corrected("a katana"), ("a jacana", ['Corrected "a katana" to "a jacana"']))
-        self.assertEqual(self.corrected("a katana", as_typed=True), ("a katana", []))
+    def test_a_name_painted_from_its_words_is_never_corrected(self):
+        # "katana" is no word of the English list and one slip from "jacana", a bird; "umbrella stand" lost its stand.
+        # Both are names the picture model is given words for, so they are meant as written (bar-katana-3).
+        self.assertEqual(self.corrected("a katana"), ("a katana", []))
+        self.assertEqual(self.corrected("PLEASE MAKE A KATANA"), ("PLEASE MAKE A KATANA", []))
+        self.assertEqual(self.corrected("a umbrella stand"), ("a umbrella stand", []))
+        for name in words.THING_PICTURE_WORDS:
+            self.assertIsNone(rough.suggested_line(f"a {name}"), name)
 
 
 class TheCommand(unittest.TestCase):

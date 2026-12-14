@@ -192,9 +192,21 @@ def _reordered(tokens):
     return None
 
 
+@functools.cache
+def _picture_names():
+    """The names the picture model is given words for (words.THING_PICTURE_WORDS), as runs of tokens."""
+    return tuple(tuple(_tokens(name)) for name in words.THING_PICTURE_WORDS)
+
+
+def _holds_a_picture_name(tokens):
+    """A name we paint from its words is meant as written: "a katana" is not "a jacana", a bird (bar-katana-3)."""
+    return any(tokens[start:start + len(name)] == list(name)
+               for name in _picture_names() for start in range(len(tokens) - len(name) + 1))
+
+
 def suggested_line(prompt):
     """The line it thinks was meant, when the usual reading finds no subject in prompt and this one does; else None."""
-    if _named(prompt):
+    if _named(prompt) or _holds_a_picture_name(_tokens(prompt)):
         return None
     tokens = _without_fillers(_tokens(prompt))
     tried = {_with_article(_tokens(prompt))}
