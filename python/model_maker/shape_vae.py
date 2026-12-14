@@ -137,11 +137,17 @@ def load_decoder(folder, device="cpu", dtype=torch.float32):
     from safetensors.torch import load_file
 
     with open(os.path.join(folder, "config.json")) as file:
-        model = ShapeDecoder(**decoder_settings(json.load(file)))
+        settings = decoder_settings(json.load(file))
+    # Built with no memory of its own and given the file's tensors, as the denoiser (bar-l2-3): 2.7 s -> 0.1 s.
+    with torch.device("meta"):
+        model = ShapeDecoder(**settings)
     state = load_file(os.path.join(folder, "diffusion_pytorch_model.safetensors"))
     loaded = {name: tensor for name, tensor in state.items() if not name.startswith(ENCODER_ONLY)}
-    missing, unexpected = model.load_state_dict(loaded, strict=False)
+    missing, unexpected = model.load_state_dict(loaded, strict=False, assign=True)
     if missing or unexpected:
         raise ValueError(f"the shape decoder does not match the weights: missing {missing[:5]}, "
                          f"left over {unexpected[:5]}")
+    unset = [name for name, tensor in [*model.named_parameters(), *model.named_buffers()] if tensor.is_meta]
+    if unset:
+        raise ValueError(f"the shape decoder has parts its weights do not set: {unset[:5]}")
     return model.to(device, dtype).eval()

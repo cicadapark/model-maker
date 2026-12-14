@@ -22,6 +22,7 @@ LINEAR_MIPMAP_LINEAR = 9987
 CLAMP_TO_EDGE = 33071
 # A matte surface: what the paint shows is colour, not shine.
 ROUGHNESS = 0.85
+UNIT_LENGTH = 1e-5   # a normal whose length is further than this from 1 is not unit (glTF wants unit normals)
 
 
 def quaternion(columns):
@@ -161,6 +162,28 @@ def pair_node(name, corners, pair, footwear=False):
     return {"name": f"{name} (a copy)", "mesh": 0, "translation": shift}
 
 
+def unit_normals(normals, corners, triangles):
+    """The normals as glTF wants them, all unit length. A normal that is not unit is made unit; a zero one (a corner
+    only on triangles with no area) takes the normal of a triangle it is on, or +Y when that triangle has no area or
+    it is on none. Unit normals stay as they are."""
+    normals = np.array(normals, dtype=np.float64).reshape(-1, 3)
+    length = np.linalg.norm(normals, axis=1)
+    off = ~(np.abs(length - 1.0) <= UNIT_LENGTH)
+    scaled = off & np.isfinite(length) & (length > 1e-12)
+    normals[scaled] /= length[scaled, None]
+    corners = np.asarray(corners, dtype=np.float64).reshape(-1, 3)
+    triangles = np.asarray(triangles).reshape(-1, 3)
+    for corner in np.nonzero(off & ~scaled)[0]:
+        on = np.nonzero((triangles == corner).any(axis=1))[0]
+        face = np.zeros(3)
+        if len(on):
+            a, b, c = corners[triangles[on[0]]]
+            face = np.cross(b - a, c - a)
+        size = np.linalg.norm(face)
+        normals[corner] = face / size if size > 0 else (0.0, 1.0, 0.0)
+    return normals
+
+
 def glb_bytes(name, corners, triangles, normals, uvs, texture, marks=None, extras=None, parts=None,
               texture_signed=None, pair="", pair_footwear=False):
     """The .glb's bytes. `marks`: {name: (position, up, facing)} empty nodes under the object's node. `parts`: meshes
@@ -171,7 +194,7 @@ def glb_bytes(name, corners, triangles, normals, uvs, texture, marks=None, extra
     from .mesh_tools import corner_normals
 
     buffer = _Buffer()
-    attributes = {"POSITION": buffer.floats(corners, "VEC3", bounds=True), "NORMAL": buffer.floats(normals, "VEC3"),
+    attributes = {"POSITION": buffer.floats(corners, "VEC3", bounds=True), "NORMAL": buffer.floats(unit_normals(normals, corners, triangles), "VEC3"),
                   "TEXCOORD_0": buffer.floats(uvs, "VEC2")}
     indices = buffer.indices(triangles)
     texture_png = png_bytes(texture)
@@ -182,7 +205,9 @@ def glb_bytes(name, corners, triangles, normals, uvs, texture, marks=None, extra
         "baseColorTexture": {"index": 0}, "metallicFactor": 0.0, "roughnessFactor": ROUGHNESS}}]
     for part in parts or []:
         part_attributes = {"POSITION": buffer.floats(part["corners"], "VEC3", bounds=True),
-                           "NORMAL": buffer.floats(corner_normals(part["corners"], part["triangles"]), "VEC3")}
+                           "NORMAL": buffer.floats(
+                               unit_normals(corner_normals(part["corners"], part["triangles"]), part["corners"],
+                                            part["triangles"]), "VEC3")}
         meshes.append({"name": part["name"], "primitives": [{"attributes": part_attributes,
                                                             "indices": buffer.indices(part["triangles"]),
                                                             "material": len(materials)}]})

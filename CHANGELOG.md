@@ -4,6 +4,15 @@ Each version's full note is on its release page (github.com/cicadapark/model-mak
 each are in [`docs/results.md`](docs/results.md), [`docs/objects.md`](docs/objects.md) and
 [`docs/history/`](docs/history/README.md).
 
+## 0.7.4
+
+- **Faster start of the shape stage.** The shape model and its decoder are now built straight from their weight files
+  instead of being filled with random numbers first: loading takes about 3 s instead of 12.5 s, and the stage
+  starts about 10 s sooner. The weights are the same.
+- **Valid glTF normals.** A corner of a mesh could get a normal of length zero, which glTF does not allow; 7 of 36
+  recent animals failed the glTF validator because of it. Every normal written is now unit length, and those files
+  pass with no error. Nothing else in the file changes.
+
 ## 0.7.3
 
 - **A name model-maker paints from its own words is never corrected.** "a katana" was read as "a jacana", a bird one
