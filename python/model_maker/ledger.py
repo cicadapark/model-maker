@@ -100,7 +100,8 @@ def settings_of(settings):
             "touch_up_strength": settings.touch_up_strength,
             "require_lettering": getattr(settings, "require_lettering", False),
             "require_question_judge": getattr(settings, "require_question_judge", False),
-            **({"attempt": settings.attempt} if getattr(settings, "attempt", 0) else {})}
+            **({"attempt": settings.attempt} if getattr(settings, "attempt", 0) else {}),
+            **({"triangles_kept": True} if getattr(settings, "triangles_kept", False) else {})}
 
 
 def _card_peak_reset():

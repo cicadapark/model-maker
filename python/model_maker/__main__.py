@@ -56,6 +56,18 @@ def attempt_number(text):
     return number
 
 
+def triangle_budget(text):
+    """--triangles: the most triangles the finished model has."""
+    least, most = pipeline.LEAST_TRIANGLES, pipeline.MOST_TRIANGLES
+    try:
+        number = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"a whole number of triangles, from {least} to {most}") from None
+    if not least <= number <= most:
+        raise argparse.ArgumentTypeError(f"{number} is outside what a make takes: from {least} to {most} triangles")
+    return number
+
+
 def common(parser):
     parser.add_argument("--models", help="the models' folder (default MODEL_MAKER_MODELS or ./models)")
     parser.add_argument("--attempt", type=attempt_number, default=0,
@@ -120,14 +132,17 @@ def warn_unverified(args):
 def settings_of(args):
     warn_unverified(args)
     use_signing(args)
-    # The shape tries, triangle budget, lead words, picture rounds, paint steps and touch-up are pipeline.Settings'
-    # own defaults: they are not in the job folder's hash, so as options a second run with another value found its
-    # stages done and returned the first object. The trials and `reproduce` set them in Python.
+    # The shape tries, lead words, picture rounds, paint steps and touch-up are pipeline.Settings' own defaults: they
+    # are not in the job folder's hash, so as options a second run with another value found its stages done and
+    # returned the first object. The trials and `reproduce` set them in Python. `make --triangles` is the exception:
+    # a budget given has its own job folder (pipeline.job_folder) and is held in the finish (pipeline.within_budget).
     return pipeline.Settings(models=args.models, sources=args.sources, tries=args.tries, texture=args.texture,
                              verify=not args.no_verify, verify_full=getattr(args, "verify_full", False),
                              require_lettering=args.require_lettering,
                              require_question_judge=args.require_question_judge, attempt=args.attempt,
-                             safety_question=args.safety_question)
+                             safety_question=args.safety_question,
+                             triangles=getattr(args, "triangles", None) or pipeline.DEFAULT_TRIANGLES,
+                             triangles_kept=getattr(args, "triangles", None) is not None)
 
 
 # Where a make's time goes: MODEL_MAKER_TIMES=1 puts the time since the command started before each line, so
@@ -184,7 +199,8 @@ def made(prompt, out, size, stands, symmetric, settings, stages, kept=None, type
         # A prompt refused has its own line, so every prompt asked is counted.
         ledger.refused(subject.prompt, out, subject.not_yet)
         return 2, None
-    folder = pipeline.job_folder(out, prompt, size, stands, symmetric, getattr(settings, "attempt", 0))
+    folder = pipeline.job_folder(out, prompt, size, stands, symmetric, getattr(settings, "attempt", 0),
+                                 settings.triangles if getattr(settings, "triangles_kept", False) else None)
     try:
         job = pipeline.Job(folder, prompt, size, stands, symmetric, settings=settings, typed=typed)
     finally:
@@ -345,6 +361,10 @@ def main(argv=None):
     one.add_argument("--size", type=float, help="its largest side in metres (an object held in the hand: its length)")
     one.add_argument("--stands", type=yes_no, help="yes/no: check that it stands on its base")
     one.add_argument("--symmetric", type=yes_no, help="yes/no: check its mirror symmetry")
+    one.add_argument("--triangles", type=triangle_budget, metavar="N",
+                     help=f"at most N triangles in the model, from {pipeline.LEAST_TRIANGLES} to "
+                          f"{pipeline.MOST_TRIANGLES} (without it about {pipeline.DEFAULT_TRIANGLES}): fewer for a game "
+                          f"or video")
     common(one)
     many = steps.add_parser("batch", help="make every prompt of a file (one a line), stage by stage")
     many.add_argument("prompts")

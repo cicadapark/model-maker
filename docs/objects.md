@@ -42,8 +42,12 @@ lettering: without a usable tesseract no job is made; the measured runs use it).
 pictures are painted is refused, saying how to go on (the same `--tries`, `--attempt N` or another `--out`); a `batch`
 run again with another `--texture` bakes again, as `make` does every time.
 
+`--triangles N` (make only) gives the finished model at most N triangles, from 1,000 to 200,000 (without it, about
+60,000): fewer for a game or video asset. The shape is brought down to N before it is painted, and again in the finish
+before the texture is made, if the finish's levelling added some; a budget given has its own job folder.
+
 The trials' settings are not options of `make` and `batch`: the lead words, the view painter's steps (20), the shape
-tries, the picture rounds, the triangle budget and the touch-up's views and strength. They are not in the job folder's
+tries, the picture rounds and the touch-up's views and strength. They are not in the job folder's
 name, so as options a second run with another value found its stages done and returned the first object. Every
 published number is for their defaults; the trial tools and `reproduce` set them through `pipeline.Settings` in
 Python ([measured limits](history/measured-limits.md), "The steps").

@@ -1,5 +1,6 @@
 """An animal's pictures: the judge's choice at 0.90, its refusals in plain words, the order of events, and objects left
 exactly as they were. A fake painter process, a fake cutter and a fake judge; no card."""
+import contextlib
 import json
 import os
 import shutil
@@ -270,6 +271,46 @@ class ObjectsUntouched(unittest.TestCase):
                 mock.patch.object(animal_pictures, "stage") as animals:
             pipeline.pictures_stage(jobs, self.settings)
         self.assertEqual(len(animals.call_args[0][0]), 1)
+
+    def test_a_mixed_batch_paints_the_animals_pictures_before_the_objects(self):
+        # The animal painter needs nearly a whole 12 GB card; once this process has used the card (the objects'
+        # pictures), it keeps some memory there until it ends.
+        jobs = [pipeline.Job(pipeline.job_folder(self.work, p), p, settings=self.settings)
+                for p in ("a wooden chest", "a dog")]
+        order = []
+        with mock.patch.object(pipeline, "needs_card"), \
+                mock.patch.object(pipeline, "object_pictures", lambda *a: order.append("objects")), \
+                mock.patch.object(animal_pictures, "stage", lambda *a: order.append("animals")):
+            pipeline.pictures_stage(jobs, self.settings)
+        self.assertEqual(order, ["animals", "objects"])
+
+    def test_an_objects_only_batch_keeps_the_picture_painter_for_all_its_objects(self):
+        events = []
+
+        class CountingKept(pipeline.Kept):
+            def picture_painter(self, settings):
+                events.append("picture painter loaded")
+                return "painter"
+
+            def cutter(self, settings):
+                return "cutter"
+
+            def done_with(self, stage):
+                events.append(f"done with {stage}")
+
+            def closed(self, name):
+                events.append(f"closed {name}")
+
+        jobs = [pipeline.Job(pipeline.job_folder(self.work, p), p, settings=self.settings)
+                for p in ("a wooden chest", "an old looking chair", "a stone statue of a dragon")]
+        with mock.patch.object(pipeline, "needs_card"), \
+                mock.patch.object(pipeline, "model_present", lambda *a: False), \
+                mock.patch.object(pipeline.ledger, "stage", lambda *a: contextlib.nullcontext({})), \
+                mock.patch.object(pipeline, "picture_job", lambda job, *a: events.append(job["prompt"])), \
+                mock.patch.object(animal_pictures, "stage", side_effect=AssertionError("animals path")):
+            pipeline.pictures_stage(jobs, self.settings, report=lambda line: None, kept=CountingKept())
+        self.assertEqual(events, ["picture painter loaded", "a wooden chest", "an old looking chair",
+                                  "a stone statue of a dragon", "done with pictures"])
 
     def test_the_object_limit_and_note_are_unchanged(self):
         self.assertEqual(question_judge.LIMIT, 0.5)
