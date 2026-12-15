@@ -23,9 +23,8 @@ The object painter paints animals badly: on 20 fresh names it made a usable pict
 other open picture models; no model knew the rarest names. Of those we took ERNIE-Image-Turbo (Apache-2.0). On a
 12 GB card with nothing else on it, four animals were made with no out-of-memory, but the card's use reached 11,871
 MiB of 12,288, above our 11,776 limit, so 12 GB is not claimed for animals; they are measured to pass on 16 GB. In a
-batch with objects and animals on a 12 GB card, the objects are made and each animal is refused in plain words (the
-card has about 11,200 MiB free after the objects' pictures, the painter needs 11,900): make animals in their own
-batch there. On Windows 11 (0.5.1) a dog, a sheep and a pig were made on a 12 GB card and pass every check, with the
+batch with objects and animals, the animals' pictures are painted first, before model-maker itself has used the card,
+so a 12 GB card has room for the painter (it needs 11,900 MiB free). On Windows 11 (0.5.1) a dog, a sheep and a pig were made on a 12 GB card and pass every check, with the
 same pictures as on Linux. It needs newer libraries than the pipeline's, so it runs as its own process from its own environment, and the
 object pipeline is unchanged (an object's pictures, seeds and content credentials are as before; tests say so).
 

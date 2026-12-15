@@ -4,6 +4,15 @@ Each version's full note is on its release page (github.com/cicadapark/model-mak
 each are in [`docs/results.md`](docs/results.md), [`docs/objects.md`](docs/objects.md) and
 [`docs/history/`](docs/history/README.md).
 
+## 0.7.5
+
+- **A mixed batch makes its animals.** On a 12 GB card an animal after an object in one batch was not made: the
+  objects' pictures left too little card memory for the animal painter. The animals' pictures are now painted first,
+  so one batch can hold both. Animals need no batch of their own any more.
+- **A triangle budget for `make`.** `model-maker make --triangles N` gives the model at most N triangles (1,000 to
+  200,000; without it, about 60,000), for game and video assets. The budget is held after the base is levelled and
+  before the texture is made, so the texture has no damaged seams. Without the option a make is the same as before.
+
 ## 0.7.4
 
 - **Faster start of the shape stage.** The shape model and its decoder are now built straight from their weight files

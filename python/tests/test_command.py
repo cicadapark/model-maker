@@ -288,7 +288,8 @@ class OptionsOutsideTheFolder(unittest.TestCase):
         caught = []
 
         def made(prompt, out, size, stands, symmetric, settings, stages, kept=None):
-            caught.append((pipeline.job_folder(out, prompt, size, stands, symmetric, settings.attempt), settings))
+            caught.append((pipeline.job_folder(out, prompt, size, stands, symmetric, settings.attempt,
+                                               settings.triangles if settings.triangles_kept else None), settings))
             return 0, None
 
         with mock.patch.object(command, "made", made), contextlib.redirect_stderr(io.StringIO()):
@@ -433,6 +434,105 @@ class OptionsOutsideTheFolder(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TriangleBudget(unittest.TestCase):
+    """`make --triangles N`: the finished model's most triangles (N104), from 1,000 to 200,000; without it, 60,000 and
+    the job folder of before."""
+
+    def asked(self, *more):
+        """(settings, job folder, exit code, what was said on stderr) for `make` with these options."""
+        from unittest import mock
+
+        caught, said = [], io.StringIO()
+
+        def made(prompt, out, size, stands, symmetric, settings, stages, kept=None, typed=None):
+            caught.append((settings, pipeline.job_folder(out, prompt, size, stands, symmetric, settings.attempt,
+                                                         settings.triangles if settings.triangles_kept else None)))
+            return 0, None
+
+        with mock.patch.object(command, "made", made), contextlib.redirect_stderr(said):
+            try:
+                code = command.main(["make", "a red gift box with a gold ribbon", "--out", "out", *more])
+            except SystemExit as refused:
+                code = refused.code
+        settings, folder = caught.pop() if caught else (None, None)
+        return settings, folder, code, said.getvalue()
+
+    def test_the_option_reaches_the_settings(self):
+        for budget in ("20000", "1000", "200000"):
+            with self.subTest(budget=budget):
+                settings, _, code, _ = self.asked("--triangles", budget)
+                self.assertEqual(code, 0)
+                self.assertEqual(settings.triangles, int(budget))
+                self.assertTrue(settings.triangles_kept)
+
+    def test_a_budget_outside_the_range_is_refused_and_says_the_range(self):
+        for budget in ("999", "200001", "0", "-5", "twenty"):
+            with self.subTest(budget=budget):
+                settings, _, code, said = self.asked("--triangles", budget)
+                self.assertIsNone(settings)
+                self.assertEqual(code, 2)
+                self.assertIn("--triangles", said)
+                self.assertIn("from 1000 to 200000", said)
+
+    def test_without_it_the_default_and_the_folder_stay_as_before(self):
+        settings, folder, code, _ = self.asked()
+        self.assertEqual(code, 0)
+        self.assertEqual(settings.triangles, pipeline.DEFAULT_TRIANGLES)
+        self.assertEqual(settings.triangles, 60000)
+        self.assertFalse(settings.triangles_kept)
+        self.assertEqual(folder, pipeline.job_folder("out", "a red gift box with a gold ribbon"))
+        # A budget given is held after the repair too, so even 60,000 given is its own job.
+        self.assertNotEqual(self.asked("--triangles", "60000")[1], folder)
+        self.assertNotEqual(self.asked("--triangles", "20000")[1], folder)
+
+
+class WithinBudget(unittest.TestCase):
+    """`make --triangles N`: the finish's levelling can add triangles after the shape stage's simplify (the cut through
+    the base); before the bake the mesh is simplified to N again, read from the job's own record (bar-n104-3)."""
+
+    @staticmethod
+    def levelled_table():
+        from model_maker import levelling
+
+        corners, triangles = shapes.three_legged_table(short_leg=0.025)
+        corners, triangles, record = levelling.levelled(corners, triangles)
+        assert record["trimmed"]
+        return corners, triangles
+
+    def cut(self, record):
+        """within_budget on a levelled table, with a simplifier that keeps the first N triangles and every corner."""
+        from model_maker import simplify
+
+        def simplified(corners, triangles, wanted):
+            return corners, triangles[:wanted], np.arange(len(corners)), "edge collapse"
+
+        corners, triangles = self.levelled_table()
+        colours = np.random.default_rng(0).random((len(corners), 3))
+        with mock.patch.object(simplify, "simplified", simplified):
+            return (corners, triangles, colours), pipeline.within_budget(record, corners, triangles, colours)
+
+    def test_the_finish_cuts_a_levelled_mesh_over_the_budget_back_under_it(self):
+        (_, before, _), (corners, triangles, colours, done) = self.cut({"settings": {"triangles": 40,
+                                                                                    "triangles_kept": True}})
+        self.assertGreater(len(before), 40)
+        self.assertLessEqual(len(triangles), 40)
+        self.assertEqual(len(colours), len(corners))
+        self.assertEqual(done, {"triangles_before": len(before), "triangles": len(triangles), "by": "edge collapse"})
+
+    def test_a_mesh_within_the_budget_is_left_as_it_is(self):
+        (corners, triangles, colours), after = self.cut({"settings": {"triangles": 10 ** 6, "triangles_kept": True}})
+        self.assertIs(after[1], triangles)
+        self.assertIs(after[2], colours)
+        self.assertIsNone(after[3])
+
+    def test_a_job_made_without_the_option_is_not_cut(self):
+        for record in ({"settings": {"triangles": 40}}, {"settings": {}}, {}):
+            with self.subTest(record=record):
+                (corners, triangles, colours), after = self.cut(record)
+                self.assertIs(after[1], triangles)
+                self.assertIsNone(after[3])
 
 
 class NoPrintStep(unittest.TestCase):

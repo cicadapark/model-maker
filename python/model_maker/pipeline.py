@@ -41,6 +41,9 @@ PAINT_SEED = 0
 # model-maker's own folder (the checkout or the unpacked release): setup puts its tools under it (.tools/llama-*).
 MODEL_MAKER_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DEFAULT_TRIANGLES = 60000
+# `make --triangles`: the budgets it takes (a game or video asset needs fewer than the default).
+LEAST_TRIANGLES = 1000
+MOST_TRIANGLES = 200000
 # Every job's random generators start here (`same_random_state`).
 JOB_RANDOM_SEED = 20261110
 DEFAULT_TEXTURE = 2048
@@ -50,7 +53,8 @@ class Settings:
     def __init__(self, models=None, sources=None, tries=DEFAULT_TRIES, shape_tries=DEFAULT_SHAPE_TRIES,
                  triangles=DEFAULT_TRIANGLES, texture=DEFAULT_TEXTURE, verify=True, verify_full=False,
                  lead=words.DEFAULT_LEAD, paint_steps=None, picture_rounds=MOST_PICTURE_ROUNDS, touch_up_views=None, touch_up_strength=None,
-                 require_lettering=False, require_question_judge=False, attempt=0, safety_question=False):
+                 require_lettering=False, require_question_judge=False, attempt=0, safety_question=False,
+                 triangles_kept=False):
         from .paint import STEPS
         from .touch_up import MOST_VIEWS, STRENGTH
 
@@ -58,6 +62,8 @@ class Settings:
         self.sources = sources or os.environ.get("MODEL_MAKER_SOURCES", "sources")
         self.tries, self.shape_tries = tries, shape_tries
         self.triangles, self.texture, self.verify = triangles, texture, verify
+        # `make --triangles N`: the budget held after the shape's repair too (within_budget); without it, as before.
+        self.triangles_kept = triangles_kept
         self.lead, self.paint_steps, self.picture_rounds = lead, paint_steps or STEPS, picture_rounds
         self.touch_up_views = MOST_VIEWS if touch_up_views is None else touch_up_views
         self.touch_up_strength = STRENGTH if touch_up_strength is None else touch_up_strength
@@ -104,7 +110,7 @@ class JobMismatch(Exception):
     """A job folder that holds another prompt's job, or the same prompt's made with other options."""
 
 
-def job_folder(out, prompt, size_m=None, stands=None, symmetric=None, attempt=0):
+def job_folder(out, prompt, size_m=None, stands=None, symmetric=None, attempt=0, triangles=None):
     """A job's folder under `out`: its prompt's slug and a short hash of the prompt as read and the options given, so
     two prompts or two sizes never share a folder (by the slug alone, "a long wooden dining table, dark oak" and "...,
     pale pine" would share one, and every prompt with no Latin letters would be "object": the second `make` would
@@ -113,6 +119,9 @@ def job_folder(out, prompt, size_m=None, stands=None, symmetric=None, attempt=0)
     if attempt:
         # A later attempt is its own job (the same folder would hand back the first attempt's object).
         key = json.dumps([words.cleaned(prompt), size_m, stands, symmetric, attempt])
+    if triangles is not None:
+        # A budget given (`make --triangles`) is its own job too; without one the folder stays as it was.
+        key = json.dumps([*json.loads(key), {"triangles": triangles}])
     return os.path.join(out, f"{words.slug_of(prompt)}-{hashlib.sha256(key.encode()).hexdigest()[:8]}")
 
 
@@ -330,14 +339,16 @@ def pictures_stage(jobs, settings, report=print, kept=None, keep_going=False):
     if not todo:
         return
     needs_card("pictures")
-    # An animal's pictures are the animal painter's, chosen by the question judge (animal_pictures); the objects'
-    # first, as they always were, then the animals'.
+    # An animal's pictures are the animal painter's, chosen by the question judge (animal_pictures). The animals'
+    # first: the painter's process needs nearly a whole 12 GB card, and once this process has used the card it keeps
+    # about 190 MiB there until it ends (measured on the 3060: 11,709 MiB free after the objects' pictures, all
+    # caches freed; the painter needs 11,900). Each job's pictures are drawn as before (same_random_state).
     animals = [j for j in todo if animal_pictures.is_animal(j)]
     todo = [j for j in todo if not animal_pictures.is_animal(j)]
-    if todo:
-        object_pictures(todo, settings, report, kept, keep_going)
     if animals:
         animal_pictures.stage(animals, settings, report, (kept or Kept()).counting(), keep_going)
+    if todo:
+        object_pictures(todo, settings, report, kept, keep_going)
 
 
 def object_pictures(todo, settings, report, kept, keep_going):
@@ -458,6 +469,24 @@ def shape_stage(jobs, settings, report=print, kept=None, keep_going=False):
     each_job(todo, "shape", settings, lambda job, found: shape_job(job, settings, shape_net, found, report), report,
              keep_going)
     models.done_with("shape")
+
+
+def within_budget(record, corners, triangles, colours):
+    """`make --triangles N` (N104): the mesh the bake gets at most N triangles. The shape stage brings the shape to N,
+    but the finish's own steps can add some after it (the levelling's cut through the base: a gift box at 20,000 came
+    to 20,074), so here, after the levelling and before the bake makes the UVs and texture, it is simplified to N
+    again. The corners kept are a subset, so each keeps its colour. The budget is read from the job's own record, so a
+    finish made again holds it too; a job made without --triangles is not touched. Returns (corners, triangles,
+    colours, what was done or None)."""
+    settings = record.get("settings") or {}
+    most = settings.get("triangles")
+    if not settings.get("triangles_kept") or most is None or len(triangles) <= most:
+        return corners, triangles, colours, None
+    from . import simplify
+
+    kept_corners, kept_triangles, used, how = simplify.simplified(corners, triangles, most)
+    return kept_corners, kept_triangles, colours[used], {"triangles_before": int(len(triangles)),
+                                                         "triangles": int(len(kept_triangles)), "by": how}
 
 
 def shape_job(job, settings, shape_net, found, report):
@@ -739,6 +768,9 @@ def finished(job, settings, report=print):
     else:
         report(f"{job['slug']}: not painted; baked in plain clay")
         colours, cloud = np.full((len(corners), 3), 0.75), None
+    corners, triangles, colours, cut = within_budget(job.record, corners, triangles, colours)
+    if cut is not None:
+        measures["budget_cut"] = cut
     baked = bake.baked(corners, triangles, colours, cloud, settings.texture)
     paint_checks = [inspection.coverage_check(baked["coverage"], baked["coverage_all_texels"])] if cloud is not None \
         else []

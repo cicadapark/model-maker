@@ -207,6 +207,19 @@ class ThePainter(unittest.TestCase):
             self.paint(Answers(free="6000"), popen=lambda *a, **k: self.fail("started"))
         self.assert_nothing_left()
 
+    def test_the_words_name_this_run_only_when_its_own_card_memory_is_the_cause(self):
+        def smi(own, pid=os.getpid()):
+            return lambda command, **_: subprocess.CompletedProcess(command, 0, f"{pid}, {own}\n", "")
+
+        with self.assertRaisesRegex(animal_painter.Failed, r"11,709 MiB is free, and this model-maker run itself "
+                                                           r"holds 194 MiB of the card from the objects it made"):
+            animal_painter.room_on_card(11709, query=smi(194))
+        for free, query in ((6000, smi(194)), (11709, smi(194, pid=os.getpid() + 1)), (11709, smi(50))):
+            with self.subTest(free=free), self.assertRaisesRegex(animal_painter.Failed, r"is free\. Close other "
+                                                                                       r"programs using the card"):
+                animal_painter.room_on_card(free, query=query)
+        animal_painter.room_on_card(11900, query=lambda *a, **k: self.fail("asked"))
+
     def test_without_the_environment_animals_are_not_set_up(self):
         os.remove(environment_python(self.root))
         with self.assertRaisesRegex(animal_painter.Failed, r"run (model-maker\.exe setup|\./setup\.sh) --with-animals"):

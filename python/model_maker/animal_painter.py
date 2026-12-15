@@ -111,10 +111,33 @@ def free_card_mb(query=None):
     return values[int(visible)] if visible.isdigit() and int(visible) < len(values) else None
 
 
-def room_on_card(free_mb, need_mb=FREE_CARD_NEED_MB):
-    if free_mb is not None and free_mb < need_mb:
-        raise Failed(f"An animal needs {need_mb:,} MiB of free card memory; {free_mb:,} MiB is free. "
-                     "Close other programs using the card and run the same command again.")
+def own_card_mb(query=None):
+    """This process's memory on the card in MiB (nvidia-smi's compute processes), or None when it is not listed (a
+    container may show other process numbers)."""
+    command = ["nvidia-smi", "--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"]
+    try:
+        found = (query or subprocess.run)(command, capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    for line in found.stdout.splitlines():
+        parts = [part.strip() for part in line.split(",")]
+        if len(parts) == 2 and parts[0] == str(os.getpid()) and parts[1].isdigit():
+            return int(parts[1])
+    return None
+
+
+def room_on_card(free_mb, need_mb=FREE_CARD_NEED_MB, query=None):
+    """Failed when the card has too little free memory for the painter. The words name this run itself only when
+    what it holds on the card is the cause (a process that used the card for objects keeps some until it ends)."""
+    if free_mb is None or free_mb >= need_mb:
+        return
+    own_mb = own_card_mb(query)
+    if own_mb and free_mb + own_mb >= need_mb:
+        raise Failed(f"An animal needs {need_mb:,} MiB of free card memory; {free_mb:,} MiB is free, and this "
+                     f"model-maker run itself holds {own_mb:,} MiB of the card from the objects it made before. "
+                     "Make the animal in a run of its own.")
+    raise Failed(f"An animal needs {need_mb:,} MiB of free card memory; {free_mb:,} MiB is free. "
+                 "Close other programs using the card and run the same command again.")
 
 
 def on_card(pid, query=None):
@@ -228,7 +251,7 @@ def paint(pictures, weights, root, under, popen=subprocess.Popen, query=None, ch
     Returns ([(picture, PIL picture)], the child's measures)."""
     python = python_of(root)
     painter_settings = settings()
-    room_on_card(free_card_mb(query))
+    room_on_card(free_card_mb(query), query=query)
     # Absolute: the child runs in this folder, so a relative path given here would point nowhere from inside it.
     work = os.path.abspath(tempfile.mkdtemp(prefix="animal-painter-", dir=under))
     os.chmod(work, 0o700)
