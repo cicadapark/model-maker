@@ -4,6 +4,13 @@ Each version's full note is on its release page (github.com/cicadapark/model-mak
 each are in [`docs/results.md`](docs/results.md), [`docs/objects.md`](docs/objects.md) and
 [`docs/history/`](docs/history/README.md).
 
+## 0.7.6
+
+- **White things and light feet are refused as a shadow far less often.** The check for a shadow cut out with the
+  object read a white or light thing's shaded foot as the pale backdrop in shadow. It now counts only where the
+  backdrop outside the edge is in shadow and the edge has no step of light. A shadow that the edge cuts through is
+  still refused.
+
 ## 0.7.5
 
 - **A mixed batch makes its animals.** On a 12 GB card an animal after an object in one batch was not made: the

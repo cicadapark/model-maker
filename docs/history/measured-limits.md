@@ -26,7 +26,9 @@ trial (212 pictures, 156 with such a shadow) found none inside a cut-out by eye,
 from shadowed pictures had no slab and no dark foot. What would harm the model is a shadow inside
 the cut-out, and that is what is checked. The measure cannot tell an object as pale and grey as the
 backdrop from a shadow (2 of the 212, both a white table top): those fail safe, and another try is
-painted.
+painted. From 0.7.6 a seed also needs a shadow outside the edge and no step of light at it, so this is
+rare: 10 of 32 tries of 8 white things and 32 of 254 earlier refused tries (19 of them a fox's white tail tip)
+still fail this check.
 
 ## Open underneath
 

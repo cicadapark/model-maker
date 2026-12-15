@@ -157,15 +157,16 @@ Pictures:
 |---|---|
 | one piece | the cut-out's largest piece holds 97 % of it |
 | plain backdrop | at most 2 % of the backdrop is something else, more colourful than it (its own grey in shadow, on a floor or in a vignette is judged in the cut-out) |
-| no shadow or floor in the cut-out | at most 0.5 % of the cut-out is backdrop taken in with the object: backdrop-coloured pixels in its lowest tenth, joined to a stretch of its lower edge with no colour step across it (the edge need not run through a shadow on the backdrop: the stricter reading) |
+| no shadow or floor in the cut-out | at most 0.5 % of the cut-out is backdrop taken in with the object: backdrop-coloured pixels in its lowest tenth, joined to a stretch of its lower edge with no colour step across it, where the backdrop outside is itself in shadow (more than 6 % darker) and the light has no step at the edge (a white or light thing's shaded foot has its own edge and is mostly not refused) |
 | not cut off | the object keeps 1 % of the picture from every edge |
 | shows the thing asked for | SigLIP 2 finds the thing asked for (the prompt and its kind's description) at least three times as likely as the likeliest other kind model-maker makes or a distractor (a person, text, an empty backdrop, several things), from the whole picture and its crop round the cut-out (see [The picture against the prompt](history/picture-check.md) and [War hammers](history/war-hammers.md)); and each quality the words name ("curved", "round") at least three times as likely as its opposite (see [Several things, and qualities the words name](history/several-and-qualities.md)); without SigLIP 2 the tries go unjudged and the run says so |
 | shows what the words ask | a thing with a lid, cover or doors: SigLIP 2 finds it shut (or open, as asked) at least three times as likely as the other way, judged by descriptions of what each state looks like ("the edges of its pages in one even block" against "split in two at the middle"), from the whole picture and from its crop round the cut-out |
 | no painted lettering | tesseract reads the cut-out's region, and its words that count (read with a confidence of 70 or more, at least two letters and three letters and digits, at least 8 pixels of 1024 tall) hold at most 4 characters between them; a prompt that asks for lettering ("a sign that says OPEN") is not refused. Without a usable tesseract (optional: version 5 or newer with its English data) it says "not judged" and why, shown, not counted, and the job says it was not read (see [Painted lettering](history/lettering.md)) |
 
 Shown, not counted: the shadow on the backdrop (how much darker it is near the object than far from it) and a floor
-line on it. What would harm the model is a shadow inside the cut-out, and that is what is checked. The measure cannot
-tell an object as pale and grey as the backdrop from a shadow: those fail safe, and another try is painted
+line on it. What would harm the model is a shadow inside the cut-out, and that is what is checked. The measure still
+takes some pale grey parts for a shadow (a fox's white tail tip): those fail safe, and another try is painted. A
+shadow or a strip of floor taken in whole, with no shadow left outside the edge, is not counted
 ([measured limits](history/measured-limits.md), "The checks").
 
 Objects:
