@@ -51,6 +51,14 @@ SHADOW_AT_MOST_DARKENING = 0.5
 TAKEN_IN_LEAST_DARKENING = -0.06
 SHADOW_CHROMA_SLACK = 4.0
 MOST_SHADOW_IN_CUTOUT = 0.005
+# Where the edge runs through a shadow: an outer edge pixel counts as a seed only when it is itself darkened more than
+# `SEED_LEAST_DARKENING` against the far backdrop (a shadow is there), and the light at the outline (blurred by
+# `SEED_BLUR` pixels, Sobel, the largest within 2 pixels) steps by less than `SEED_MOST_GRADIENT` per pixel (no
+# object's edge is there). A white or light thing's shaded foot against the pale backdrop met the colour rule but has
+# its own edge: 254 saved tries were refused and none had a shadow inside its cut-out (F-476).
+SEED_LEAST_DARKENING = 0.06
+SEED_MOST_GRADIENT = 0.02
+SEED_BLUR = 1.0
 # The backdrop far from the object: the picture's outer columns, this share of its width each side.
 FAR_COLUMNS_SHARE = 0.12
 FAR_LEAST_PIXELS = 200
@@ -150,8 +158,8 @@ def far_light_by_row(light, away, width):
 def backdrop_in_cutout(rgb, mask):
     """The share of the cut-out that is a cast shadow taken in with the object: inside its lowest tenth, pixels
     coloured like the backdrop (no more colourful in Lab), darkened only as a shadow darkens it, and joined to a
-    stretch of the cut-out's lower edge with no colour step across it (the backdrop outside as the cut-out inside).
-    The edge is not required to run through a shadow on the backdrop: the check is the stricter one. That is
+    stretch of the cut-out's lower edge with no colour step across it (the backdrop outside as the cut-out inside),
+    where the backdrop outside is itself in shadow and the light has no step at the outline (an object's edge). That is
     what would be meshed as a dark slab under the object or baked into its foot. A shadow the cut-out leaves out harms
     nothing: in the first two trials (212 pictures, 156 with a shadow on the backdrop) none was inside a cut-out by
     eye, and the models made from shadowed pictures (the book, chest, shield, jug) had no slab and no dark foot."""
@@ -183,8 +191,12 @@ def backdrop_in_cutout(rgb, mask):
     out_rows, out_cols = np.nonzero(outer)
     in_rows, in_cols = nearest[0][out_rows, out_cols], nearest[1][out_rows, out_cols]
     step = np.linalg.norm(lab[out_rows, out_cols] - lab[in_rows, in_cols], axis=1)
+    blurred = ndimage.gaussian_filter(light, SEED_BLUR)
+    gradient = ndimage.maximum_filter(np.hypot(ndimage.sobel(blurred, 0), ndimage.sobel(blurred, 1)) / 8, size=5)
+    through_shadow = (step < NO_EDGE_STEP) & (darkened[out_rows, out_cols] > SEED_LEAST_DARKENING) & \
+        (gradient[in_rows, in_cols] < SEED_MOST_GRADIENT)
     seeds = np.zeros_like(mask)
-    seeds[in_rows[step < NO_EDGE_STEP], in_cols[step < NO_EDGE_STEP]] = True
+    seeds[in_rows[through_shadow], in_cols[through_shadow]] = True
     # The shadow-coloured pixels inside the cut-out's base joined to those seeds.
     inside = shadow_coloured & mask
     inside[:base_from] = False
