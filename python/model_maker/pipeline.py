@@ -609,7 +609,7 @@ def painted_views(job, painter, shape, rgb, mask, settings, report):
     """The six views painted, and painted again from the next seed while a side view is out of family with its
     neighbours (`view_agreement.REPAINT_FROM`), at most `view_agreement.MOST_REPAINTS` times; the try that agrees best
     is kept, its views in views/ and every try's in views/seed-N/. Returns (colours, known, cloud, its views, the
-    record: each try's seed and agreement, the seed kept)."""
+    record: each try's seed and agreement, the seed kept, the kept try's side views lifted and by how much)."""
     from . import paint, upright, view_agreement
 
     # A hafted weapon is painted standing upright, as the finish turns it (upright); its paint is kept in the frame
@@ -622,7 +622,9 @@ def painted_views(job, painter, shape, rgb, mask, settings, report):
         found = paint.painted(painter, shape["corners"], shape["triangles"], rgb, mask, words.paint_prompt(job.subject),
                               seed=seed, views_out=job.path("views", f"seed-{seed}"), report=report,
                               steps=settings.paint_steps, with_views=True, turn=turn, models=job_models(job))
-        agreement = view_agreement.measured(*found[2], found[3]["view_of"])
+        # Judged on the painter's own views: a dark side lifted still counts as out of family.
+        agreement = view_agreement.measured(found[2][0], found[2][1], found[3].get("unlifted", found[2][2]),
+                                            found[3]["view_of"])
         tries.append({"seed": seed, **agreement})
         made.append(found)
         report(f"views from seed {seed}: the most unlike side view {agreement['worst']:.0%} unlike its neighbours")
@@ -632,7 +634,8 @@ def painted_views(job, painter, shape, rgb, mask, settings, report):
     chosen = job.path("views", f"seed-{tries[kept]['seed']}")
     for name in sorted(os.listdir(chosen)):
         shutil.copyfile(os.path.join(chosen, name), job.path("views", name))
-    record = {"tries": tries, "kept_seed": tries[kept]["seed"], "repaint_from": view_agreement.REPAINT_FROM}
+    record = {"tries": tries, "kept_seed": tries[kept]["seed"], "repaint_from": view_agreement.REPAINT_FROM,
+              "lifted": made[kept][3].get("lifted", [])}
     return (*made[kept], record)
 
 

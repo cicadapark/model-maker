@@ -4,6 +4,12 @@ Each version's full note is on its release page (github.com/cicadapark/model-mak
 each are in [`docs/results.md`](docs/results.md), [`docs/objects.md`](docs/objects.md) and
 [`docs/history/`](docs/history/README.md).
 
+## 0.7.7
+
+- **A dark side on a light thing is lifted.** The painter often gave one side of a light thing far too dark. A side
+  view more than 12 points of CIELAB lightness darker than the other sides is now lifted to their lightness before it
+  is baked. The front never changes.
+
 ## 0.7.6
 
 - **White things and light feet are refused as a shadow far less often.** The check for a shadow cut out with the

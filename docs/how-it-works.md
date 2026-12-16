@@ -30,6 +30,8 @@ The diagram's source is [`images/pipeline.html`](images/pipeline.html).
 8. **Paint six sides** (MV-Adapter on SDXL), fitted to the shape.
 9. **Check that the six views agree** (our code): each side view against its neighbours where both saw the same place.
    A view unlike both is painted again from the next seed, at most twice; the try that agrees best is kept.
+   A side view more than 12 points of CIELAB lightness darker than the other sides is then lifted to their median
+   lightness; the front never changes.
 10. **Bake and touch up**: the views baked into one 2048 × 2048 texture (our code); places no view reached painted from
     up to 4 more views (SDXL inpainting), from above, level or below. A fill with colours found nowhere round it is
     painted again from another seed, and left out if it is still foreign.
