@@ -48,6 +48,18 @@ WHOLE_UNET_LEAST_GIB = 15.0
 GUIDANCE = 3.0
 # Colours spread to the corners no view saw, from their neighbours, this many rounds.
 SPREAD_ROUNDS = 60
+# A side view (right, back or left) whose object is darker by more than this many CIELAB L than the median of the
+# other three side views (the front counts) has its L raised so its median meets theirs, a and b kept, before its
+# colours go onto the shape; the front, above and below are never changed. The painter gives one side of a light
+# thing far too dark, its right view most often (39 of 54 models, F-479). Chosen on those 54 (F-481) and proved on
+# 26 unseen models (F-482): every side over 20 L too dark came within 12 L or as dark as the other sides, and no
+# darkest side got darker.
+DARK_SIDE_FROM = 12.0
+# A view darker than this median L is not lifted: its gain would turn noise into speckle (the darkest view lifted in
+# the proof had a median of 3.9). Such a view fails "painted views not black" anyway.
+LEAST_LIFTED_MEDIAN = 1.0
+SIDE_VIEWS = (0, 1, 2, 3)
+LIFTED_VIEWS = (1, 2, 3)
 # The registry's entry for MV-Adapter, whose `source` names the commit its code must be at.
 MV_ADAPTER_ID = "mv-adapter-ig2mv-sdxl"
 
@@ -385,13 +397,39 @@ def spread(colours, known, triangles, rounds=SPREAD_ROUNDS):
     return colours
 
 
+def lifted(images, objects):
+    """The side views with a dark side lifted (`DARK_SIDE_FROM`): `images` the six views (0-1 RGB arrays), `objects`
+    each view's object pixels. Returns (the six images, a view not lifted the same array; [{"view", "median_L",
+    "others_median_L", "gain"} for each view lifted])."""
+    from skimage.color import lab2rgb, rgb2lab
+
+    labs = [rgb2lab(images[v]) for v in SIDE_VIEWS]
+    medians = [float(np.median(labs[v][..., 0][objects[v]])) if objects[v].any() else float("nan") for v in SIDE_VIEWS]
+    out, record = list(images), []
+    for v in LIFTED_VIEWS:
+        others = float(np.median([medians[k] for k in SIDE_VIEWS if k != v]))
+        # With a side view that has no object pixels (nan), nothing is lifted.
+        if not medians[v] < others - DARK_SIDE_FROM or medians[v] < LEAST_LIFTED_MEDIAN:
+            continue
+        gain = others / medians[v]
+        lab = labs[v].copy()
+        lab[..., 0][objects[v]] = np.clip(lab[..., 0][objects[v]] * gain, 0, 100)
+        out[v] = np.where(objects[v][..., None], np.clip(lab2rgb(lab), 0, 1), images[v])
+        record.append({"view": v, "median_L": round(medians[v], 2), "others_median_L": round(others, 2),
+                       "gain": round(gain, 4)})
+    return out, record
+
+
 def painted(painter, corners, triangles, picture_rgb, mask, text, seed=0, views_out=None, report=print, steps=STEPS,
             with_views=False, turn=None, models=None):
     """The shape's colours from six views painted to fit it: (each corner's colour 0-1, which corners a view saw, the
     colour cloud (points, normals, colours) in the shape's frame); with `with_views`, a fourth: {"view_of": each cloud
     point's view (0-5), "directions": each view's direction towards its camera in the shape's frame (6 x 3)}. `turn`
     (3 x 3): the shape is painted turned by it (a hafted weapon standing upright, `upright`), and the cloud and the
-    directions are turned back into the shape's own frame."""
+    directions are turned back into the shape's own frame. A dark side view is lifted (`lifted`) before its colours
+    go onto the shape; the views saved are the painter's own. The fourth's "lifted" names each view lifted and its
+    gain, and when one is, its "unlifted" holds the cloud's colours from the painter's own views (the agreement of
+    the views is judged on those)."""
     from .mesh_tools import corner_normals
 
     if turn is not None:
@@ -412,11 +450,13 @@ def painted(painter, corners, triangles, picture_rgb, mask, text, seed=0, views_
         for k, image in enumerate(views):
             credentials.save_picture(image, os.path.join(views_out, f"view-{k}.png"),
                                      credentials.OBJECT_MODELS if models is None else models)
+    own = [np.asarray(image.convert("RGB")).astype(np.float64) / 255 for image in views]
+    rgbs, lift = lifted(own, [np.isfinite(zbuf) for _, _, zbuf in maps])
     total = np.zeros((len(points), 3))
     weights = np.zeros(len(points))
-    cloud = []
+    cloud, unlifted = [], []
     view_of, directions = [], []
-    for v, image in enumerate(views):
+    for v, rgb in enumerate(rgbs):
         cols, rows, depth = projected(points, mvps[v])
         position, normal, zbuf = maps[v]
         c = np.clip(np.round(cols).astype(int), 0, SIDE - 1)
@@ -426,12 +466,12 @@ def painted(painter, corners, triangles, picture_rgb, mask, text, seed=0, views_
         facing = normals @ -towards
         takes = seen & (facing > LEAST_FACING)
         w = VIEW_WEIGHTS[v] * np.where(takes, facing, 0.0) ** FACING_POWER
-        rgb = np.asarray(image.convert("RGB")).astype(np.float64) / 255
         total += sampled_at(rgb, cols, rows) * w[:, None]
         weights += w
         keep = np.isfinite(zbuf) & ((normal @ -towards) >= CLOUD_LEAST_FACING)
         cloud.append((from_standard(position[keep], centre, scale), from_standard(normal[keep], np.zeros(3), 1.0),
                       rgb[keep]))
+        unlifted.append(own[v][keep])
         view_of.append(np.full(int(keep.sum()), v, dtype=np.int8))
         directions.append(from_standard(-towards[None], np.zeros(3), 1.0)[0])
         report(f"view {v}: colours {int(takes.sum())} corners")
@@ -443,6 +483,9 @@ def painted(painter, corners, triangles, picture_rgb, mask, text, seed=0, views_
         cloud = ((cloud[0] @ back).astype(np.float32), (cloud[1] @ back).astype(np.float32), cloud[2])
         directions = [d @ back for d in directions]
     if with_views:
-        return spread(colours, known, triangles), known, cloud, {
-            "view_of": np.concatenate(view_of), "directions": np.asarray(directions, dtype=np.float32)}
+        extra = {"view_of": np.concatenate(view_of), "directions": np.asarray(directions, dtype=np.float32),
+                 "lifted": lift}
+        if lift:
+            extra["unlifted"] = np.concatenate(unlifted).astype(np.float32)
+        return spread(colours, known, triangles), known, cloud, extra
     return spread(colours, known, triangles), known, cloud
