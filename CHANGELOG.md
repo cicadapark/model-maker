@@ -4,6 +4,13 @@ Each version's full note is on its release page (github.com/cicadapark/model-mak
 each are in [`docs/results.md`](docs/results.md), [`docs/objects.md`](docs/objects.md) and
 [`docs/history/`](docs/history/README.md).
 
+## 0.7.8
+
+- **Whiskers.** A made cat, cheetah, cougar, jaguar, fox or dog gets whiskers: thin tubes on the muzzle's whisker
+  pads, added by our own code after the checks as a second mesh in one colour. Only these six names get them, and an
+  animal whose skeleton cannot be fitted gets none. The body's mesh and texture are not touched; with `--triangles`
+  the whiskers count in the budget. `--no-whiskers` leaves them out ([animals](docs/animals.md#whiskers)).
+
 ## 0.7.7
 
 - **A dark side on a light thing is lifted.** The painter often gave one side of a light thing far too dark. A side

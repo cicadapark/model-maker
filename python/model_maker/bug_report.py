@@ -736,6 +736,9 @@ def order_of(report):
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not lowest <= value <= highest:
                 raise Refused(f"the report's setting {name} ({value!r}) is outside {lowest}..{highest}")
             settings[name] = value if isinstance(lowest, float) else int(value)
+        # Made with --no-whiskers: the remake leaves them out too.
+        if kept.get("whiskers") is False:
+            settings["whiskers"] = False
         lead = kept.get("lead")
         if lead is not None:
             if lead not in words.LEADS:

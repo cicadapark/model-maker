@@ -54,7 +54,7 @@ class Settings:
                  triangles=DEFAULT_TRIANGLES, texture=DEFAULT_TEXTURE, verify=True, verify_full=False,
                  lead=words.DEFAULT_LEAD, paint_steps=None, picture_rounds=MOST_PICTURE_ROUNDS, touch_up_views=None, touch_up_strength=None,
                  require_lettering=False, require_question_judge=False, attempt=0, safety_question=False,
-                 triangles_kept=False):
+                 triangles_kept=False, whiskers=True):
         from .paint import STEPS
         from .touch_up import MOST_VIEWS, STRENGTH
 
@@ -64,6 +64,8 @@ class Settings:
         self.triangles, self.texture, self.verify = triangles, texture, verify
         # `make --triangles N`: the budget held after the shape's repair too (within_budget); without it, as before.
         self.triangles_kept = triangles_kept
+        # Whiskers on the animals that have them (whiskers.py); `make --no-whiskers` leaves them out.
+        self.whiskers = whiskers
         self.lead, self.paint_steps, self.picture_rounds = lead, paint_steps or STEPS, picture_rounds
         self.touch_up_views = MOST_VIEWS if touch_up_views is None else touch_up_views
         self.touch_up_strength = STRENGTH if touch_up_strength is None else touch_up_strength
@@ -138,6 +140,8 @@ class Job:
             if prompt is not None:
                 self.same_order(prompt, size_m, stands, symmetric)
                 self.same_tries(settings)
+            if settings is not None:
+                self.whiskers_as(settings)
             return
         if prompt is None:
             raise FileNotFoundError(f"{path}: no job here")
@@ -183,6 +187,14 @@ class Job:
             kept["size_m"] = self.record["size_m"]
         if asked != kept:
             raise JobMismatch(f"{self.folder} holds the job {kept}, not {asked}: give another --out")
+
+    def whiskers_as(self, settings):
+        """This run's --no-whiskers kept in the record, so the finish (and `finish` later) holds it. A record without
+        settings gets them with only this key; a run without the option takes the key out of the record's settings."""
+        if not getattr(settings, "whiskers", True):
+            self.record.setdefault("settings", {})["whiskers"] = False
+        elif self.record.get("settings") is not None:
+            self.record["settings"].pop("whiskers", None)
 
     def same_tries(self, settings):
         """Refuses a folder whose pictures were painted with another --tries. The tries are not in the folder's name
@@ -471,22 +483,49 @@ def shape_stage(jobs, settings, report=print, kept=None, keep_going=False):
     models.done_with("shape")
 
 
-def within_budget(record, corners, triangles, colours):
+def wants_whiskers(record):
+    """Whether a job's finish adds whiskers to an animal that has them: not when it was made with --no-whiskers."""
+    return (record.get("settings") or {}).get("whiskers", True)
+
+
+def whiskers_wanted(record, subject):
+    """(whether the finish adds whiskers, why not): not to a kind without them, not with --no-whiskers, and not when a
+    budget given (`make --triangles`) would leave the body under LEAST_TRIANGLES: then the body keeps all of it."""
+    from . import whiskers
+
+    if whiskers.kind_of(subject) is None:
+        return False, "a kind without whiskers"
+    if not wants_whiskers(record):
+        return False, "left out: --no-whiskers"
+    budget = record.get("settings") or {}
+    if budget.get("triangles_kept") and budget.get("triangles") is not None and \
+            budget["triangles"] - whiskers.most_triangles(subject) < LEAST_TRIANGLES:
+        return False, f"left out: --triangles {budget['triangles']} leaves no room for them"
+    return True, ""
+
+
+def within_budget(record, corners, triangles, colours, kept_for_parts=0):
     """`make --triangles N` (N104): the mesh the bake gets at most N triangles. The shape stage brings the shape to N,
     but the finish's own steps can add some after it (the levelling's cut through the base: a gift box at 20,000 came
     to 20,074), so here, after the levelling and before the bake makes the UVs and texture, it is simplified to N
-    again. The corners kept are a subset, so each keeps its colour. The budget is read from the job's own record, so a
-    finish made again holds it too; a job made without --triangles is not touched. Returns (corners, triangles,
-    colours, what was done or None)."""
+    again. The corners kept are a subset, so each keeps its colour. `kept_for_parts`: triangles the parts our code adds
+    after the checks may take (an animal's whiskers), kept out of the body's share. The budget is read from the job's
+    own record, so a finish made again holds it too; a job made without --triangles is not touched. Returns (corners,
+    triangles, colours, what was done or None)."""
     settings = record.get("settings") or {}
     most = settings.get("triangles")
-    if not settings.get("triangles_kept") or most is None or len(triangles) <= most:
+    if not settings.get("triangles_kept") or most is None:
+        return corners, triangles, colours, None
+    most -= kept_for_parts
+    if len(triangles) <= most:
         return corners, triangles, colours, None
     from . import simplify
 
     kept_corners, kept_triangles, used, how = simplify.simplified(corners, triangles, most)
     return kept_corners, kept_triangles, colours[used], {"triangles_before": int(len(triangles)),
-                                                         "triangles": int(len(kept_triangles)), "by": how}
+                                                         "triangles": int(len(kept_triangles)), "by": how,
+                                                         **({"kept_for_parts": kept_for_parts} if kept_for_parts
+                                                            else {})}
 
 
 def shape_job(job, settings, shape_net, found, report):
@@ -771,7 +810,12 @@ def finished(job, settings, report=print):
     else:
         report(f"{job['slug']}: not painted; baked in plain clay")
         colours, cloud = np.full((len(corners), 3), 0.75), None
-    corners, triangles, colours, cut = within_budget(job.record, corners, triangles, colours)
+    # An animal with whiskers (whiskers.py): their triangles come out of a budget given (`make --triangles`).
+    from . import whiskers as whisker_part
+
+    with_whiskers, whiskers_why = whiskers_wanted(job.record, subject)
+    corners, triangles, colours, cut = within_budget(job.record, corners, triangles, colours,
+                                                     whisker_part.most_triangles(subject) if with_whiskers else 0)
     if cut is not None:
         measures["budget_cut"] = cut
     baked = bake.baked(corners, triangles, colours, cloud, settings.texture)
@@ -888,6 +932,15 @@ def finished(job, settings, report=print):
         head = skeleton_report.head_check(baked["corners"], baked["triangles"], skeleton)
         if head is not None:
             checks = [*checks, head]
+    # Whiskers, by our own code after the checks (they judge the models' work), from the fitted skeleton: one part in
+    # one plain colour; the body's own data is only read. The record names the part, or why there is none.
+    whiskers_made = None
+    if whisker_part.kind_of(subject) is not None:
+        whiskers_made = whisker_part.made(subject, baked["corners"], baked["triangles"], skeleton, with_whiskers,
+                                          whiskers_why)
+        job.record["whiskers"] = measures["whiskers"] = whiskers_made["record"]
+        if whiskers_made["part"] is not None:
+            parts.append(whiskers_made["part"])
     grouped = {"picture": [c.as_dict() for c in picture_result.checks], "shape": [c.as_dict() for c in checks],
                "paint": [c.as_dict() for c in paint_checks]}
     every = [c for group in grouped.values() for c in group]
@@ -961,6 +1014,12 @@ def finished(job, settings, report=print):
         if job.has(os.path.join("views", f"view-{k}.png")):
             pictures[f"views-{k}.png"] = (pages.thumbnail(Image.open(job.path("views", f"view-{k}.png")), 200),
                                           f"painted view {k}")
+    if measures.get("whiskers", {}).get("part"):
+        shown = whisker_part.picture(baked["corners"], baked["triangles"], painted_at, whiskers_made)
+        if shown is not None:
+            pictures["whiskers.png"] = (shown, f"the whiskers our code added ({measures['whiskers']['a_side']} a "
+                                               f"side, {measures['whiskers']['triangles']} triangles): the muzzle "
+                                               "from the front, the left, the right and above")
     # The skeleton fitted above: its pictures in the report, its file beside the .glb.
     if skeleton is not None:
         pictures.update(skeleton_pictures)
@@ -1090,11 +1149,16 @@ STAGE_FILES = {"pictures": "picture.png", "shape": "shape.npz", "paint": "painte
 
 
 def made_stamp(job):
-    """What the finish is made from, as a stamp: the paint's file (or, unpainted, the shape's), its size and time."""
+    """What the finish is made from, as a stamp: the paint's file (or, unpainted, the shape's), its size and time, and
+    --no-whiskers when the job's record says it for a kind that has whiskers, so a batch run again with that choice
+    changed finishes such a job again (and no other)."""
+    from . import whiskers
+
+    left_out = " no-whiskers" if not wants_whiskers(job.record) and whiskers.kind_of(job.subject) is not None else ""
     for name in ("painted.npz", "shape.npz"):
         if job.has(name):
             found = os.stat(job.path(name))
-            return f"{name} {found.st_size} {found.st_mtime_ns}"
+            return f"{name} {found.st_size} {found.st_mtime_ns}{left_out}"
     return None
 
 
