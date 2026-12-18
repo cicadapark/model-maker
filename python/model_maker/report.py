@@ -20,6 +20,10 @@ MADE_BY_AI_LINE = ("Made by AI: every picture on this page was made by AI models
 MADE_WITH_NOTE = ("Made by AI models from a text prompt. We claim no rights in what you make; the models' terms apply "
                   "(NOTICE). The use restrictions of the CreativeML Open RAIL++-M licence (Stable Diffusion XL, its "
                   "Attachment A) apply to this model.")
+# Over the whiskers' picture: what made them.
+WHISKERS_WORDS = ("model-maker's own code added the whiskers after the checks: thin tubes on the muzzle's whisker "
+                  "pads, found on the mesh and the fitted skeleton. They are their own part in the .glb, in one "
+                  "colour; make --no-whiskers leaves them out.")
 
 STYLE = """
 :root { --bg: #f7f7f4; --fg: #1d1f1c; --muted: #5d625a; --line: #d8dbd2; --pass: #2f6b4f; --fail: #a8322a;
@@ -126,7 +130,7 @@ def written(folder, job, checks, measures, pictures, models_used, marking=None, 
     why = "".join(f"<li>{html.escape(k)}: {html.escape(v)}</li>" for k, v in subject.get("why", {}).items())
     figures = {kind: "".join(_figure(n, c) for n, (_, c) in pictures.items() if n.startswith(kind))
                for kind in ("picture", "try", "outline", "turntable", "bare", "coverage", "marks", "views", "skeleton",
-                         "head-above")}
+                         "head-above", "whiskers")}
     made_by_ai = f"<p>{html.escape(MADE_BY_AI_LINE)}</p>" if marking is not None else ""
     sections = [
         f"<section><h1>{html.escape(job['prompt'])}</h1>"
@@ -146,6 +150,9 @@ def written(folder, job, checks, measures, pictures, models_used, marking=None, 
     ]
     if skeleton is not None:
         sections.append(skeleton_section(skeleton, figures["skeleton"], figures["head-above"]))
+    if figures["whiskers"]:
+        sections.append(f"<section><h2>Whiskers</h2><p class='muted'>{html.escape(WHISKERS_WORDS)}</p>"
+                        f"<div>{figures['whiskers']}</div></section>")
     for group, group_checks in checks.items():
         if group_checks:
             sections.append(f"<section><h2>Checks: {html.escape(group)}</h2><div class='wide'><table><tr><th>check</th>"

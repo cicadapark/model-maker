@@ -94,6 +94,8 @@ def common(parser):
     parser.add_argument("--safety-question", type=yes_no, default=False,
                         help="yes/no: ask the question judge whether the chosen picture shows a weapon, a hate symbol, "
                              "sexual content, a real person or a brand, before its shape is made (docs/objects.md)")
+    parser.add_argument("--no-whiskers", action="store_true",
+                        help="leave out the whiskers model-maker adds to a cat, cheetah, cougar, jaguar, fox or dog")
     parser.add_argument("--as-typed", action="store_true",
                         help="make each line as typed: no correction of a line that names nothing model-maker knows "
                              "(by default 'a sowrd' is made as 'a sword', and the run says so)")
@@ -142,7 +144,8 @@ def settings_of(args):
                              require_question_judge=args.require_question_judge, attempt=args.attempt,
                              safety_question=args.safety_question,
                              triangles=getattr(args, "triangles", None) or pipeline.DEFAULT_TRIANGLES,
-                             triangles_kept=getattr(args, "triangles", None) is not None)
+                             triangles_kept=getattr(args, "triangles", None) is not None,
+                             whiskers=not getattr(args, "no_whiskers", False))
 
 
 # Where a make's time goes: MODEL_MAKER_TIMES=1 puts the time since the command started before each line, so

@@ -101,6 +101,25 @@ The file is plain JSON:
  "not_read": [], "fit_percent": 64.3, "fit_parts": {...}, "note": "Preview: ..."}
 ```
 
+## Whiskers
+
+A cat, cheetah, cougar, jaguar, fox or dog gets whiskers. The picture shows them (a dog's shows only dots on the
+pads), but they are one or two pixels wide,
+so the cut-out and the shape model lose them. model-maker's own code adds them after the checks, as a second mesh named
+`whiskers` in the `.glb`, in one plain colour: white for the cats, black for the fox and the dog. A small table gives
+each kind its count a side (12 for a cat, in 4 rows), and its longest whisker against the head's width. The nose tip and
+the two whisker pads are found on the mesh with the fitted skeleton. Each whisker is a thin tapered tube, rooted a
+little under the skin; one that would run into the cheek is turned outward or shortened. The whiskers step does not
+touch the body's own mesh and texture. The job record and the sidecar name the part (the kind, the count a side, the
+triangles), and the report shows the muzzle from four sides. With `--triangles N` the whiskers count in N: the body
+gets N less the kind's most whisker triangles (2,016 for a cat), also when fewer are placed; an N too small to share
+(the body would keep under 1,000) leaves them out. `make --no-whiskers` (or `batch --no-whiskers`) leaves them
+out; the job keeps that choice, and a batch run again with it changed finishes the job again.
+
+Two limits. Only these six names get whiskers. A breed or kind that model-maker reads as its own name (a persian
+cat, a siamese cat, an arctic fox, a bulldog), a kitten, a puppy, a puma, a lion, a tiger, a leopard or a wolf gets
+none. An animal whose skeleton cannot be fitted (the report's skeleton section says why) gets none.
+
 ## The capability set
 
 These 20 prompts are how the version is judged. **They were fixed before any work on the animal version began**:
