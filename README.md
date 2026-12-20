@@ -1,5 +1,9 @@
 # model-maker
 
+**No NVIDIA card?** Try it in your browser: type a sentence at [Model Maker
+Studio](https://cicadapark.com/model-maker-studio/) (free, with a Google sign-in), or look through [models it
+made](https://cicadapark.com/models/).
+
 Make a 3-D object from a written description. A picture model paints it, a shape model builds it, a view model
 paints it from six sides to fit its shape, and our own tools check it (an optional question judge asks whether it is
 the thing named), bake its texture and write a standard `.glb` file you can open in any 3-D tool. It makes
