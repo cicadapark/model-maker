@@ -469,7 +469,7 @@ class SignPictures(unittest.TestCase):
         # diagram (drawn by our own page, docs/images/pipeline.html), the charts of measured memory, the pictures
         # of model-maker's own window, the studio page's box for connecting a PC, and the top of a report page (text
         # only: a line made as corrected, and a line made as typed), and charts of what 0.7.4, 0.7.5, 0.7.6, 0.7.7
-        # and 0.7.8 changed.
+        # and 0.7.8 changed, and the top of this README with its line for trying the studio (our own page).
         self.assertEqual(set(pictures) - set(chosen),
                          {"qualities/several-things.webp", "pipeline.webp", "0.3.1/judge-memory.webp",
                           "0.3.4/paint-memory-12gb.webp", "0.4.0/window-make-prompt.webp",
@@ -478,7 +478,7 @@ class SignPictures(unittest.TestCase):
                           "0.7.3/katana-made-as-typed.webp",
                           "0.7.4/what-changed.webp", "0.7.5/what-changed.webp",
                           "0.7.6/what-changed.webp", "0.7.7/what-changed.webp",
-                          "0.7.8/what-changed.webp"})
+                          "0.7.8/what-changed.webp", "readme/try-it.webp"})
 
 
 class MissingPackages(unittest.TestCase):
