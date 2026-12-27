@@ -95,6 +95,42 @@ def kept_try(tries):
     return min(range(len(tries)), key=lambda k: (tries[k]["worst"], k))
 
 
+# A job made with a front picture paints the head again on its own (head_pass.py): those six close-up views are views
+# 6 to 11 of the cloud. Where one of them painted a place it wins over the views of the whole animal: a bonus to how
+# squarely it sees the place, only where it sees it at least this squarely (no win at a grazing angle at the throat).
+HEAD_VIEWS_FROM = 6
+HEAD_BONUS = 1.0
+HEAD_LEAST_FACING = 0.3
+# The six head views do not agree on where an eye is, so by facing alone the face would be cut into pieces of
+# different views through the eyes. The one that looks at the face wins wherever it sees the skin well, so the
+# borders move to the cheeks.
+FRONT_BONUS = 1.0
+
+
+def head_front(points, view_of, directions):
+    """The head view that looks at the face: the one most along the head's forward (from the middle of the body views'
+    points to the middle of the head views' points). None without head views."""
+    head = view_of >= HEAD_VIEWS_FROM
+    if not head.any() or len(directions) <= HEAD_VIEWS_FROM:
+        return None
+    body = (view_of >= 0) & ~head
+    forward = points[head].mean(0) - points[body].mean(0)
+    forward[1] = 0.0
+    forward /= max(np.linalg.norm(forward), 1e-9)
+    return HEAD_VIEWS_FROM + int(np.argmax(np.asarray(directions[HEAD_VIEWS_FROM:]) @ forward))
+
+
+def unused_head_views(directions, front):
+    """The head views the bake does not use: all but the front and the two sides. The painter paints a second face in
+    the view from behind and eye-like marks on the crown in the view from above; the view from below is its guess of
+    the throat."""
+    if front is None:
+        return set()
+    towards = np.asarray(directions, dtype=np.float64)
+    return {view for view in range(HEAD_VIEWS_FROM, len(towards))
+            if view != front and (abs(towards[view] @ towards[front]) > 0.3 or abs(towards[view][1]) > 0.7)}
+
+
 def one_view_per_place(points, normals, view_of, directions, margin=SELECTION_MARGIN):
     """Which painted points the bake uses: a view's point is left out where another view painted the same place (a
     point of it within `REACH_SPACINGS` of the cloud's spacing) and saw it more squarely by over `margin`, so the bake
@@ -112,10 +148,21 @@ def one_view_per_place(points, normals, view_of, directions, margin=SELECTION_MA
     if len(painted) < 2:
         return keep
     # The spacing within one view (two views' points may fall on the same place).
-    reach = REACH_SPACINGS * spacing(points[max(views, key=len)])
+    # From the views of the whole animal: a head view's points are far denser.
+    reach = REACH_SPACINGS * spacing(points[max(views[:HEAD_VIEWS_FROM], key=len)])
     facing = np.zeros(len(points))
+    front = head_front(points, view_of, directions)
+    unused = unused_head_views(directions, front)
     for v, members in enumerate(views):
-        facing[members] = normals[members] @ directions[v]
+        square = normals[members] @ directions[v]
+        facing[members] = square
+        if v < HEAD_VIEWS_FROM:
+            continue
+        bonus = HEAD_BONUS + (FRONT_BONUS if v == front else 0.0)
+        facing[members] += np.where(square >= HEAD_LEAST_FACING, bonus, 0.0)
+        if v in unused:
+            keep[members] = False
+            facing[members] = -9.0
     for u, better in enumerate(views):
         if len(better) == 0:
             continue

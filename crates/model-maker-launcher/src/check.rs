@@ -83,6 +83,8 @@ pub struct Facts {
     pub judge_installed: bool,
     /// The animal painter's environment and its model (`setup --with-animals`).
     pub animals_installed: bool,
+    /// The picture editor of `make --two-pictures`, with the environment it runs in (`setup --with-two-pictures`).
+    pub two_pictures_installed: bool,
     /// Setup's own record (setup::DONE_FILE).
     pub setup_done: crate::setup::Done,
     pub simplify_found: bool,
@@ -148,6 +150,7 @@ pub fn rows(
     rows.push(tesseract_row(&facts.tesseract, facts.system));
     rows.push(judge_row(facts.judge_installed));
     rows.push(animals_row(facts.animals_installed));
+    rows.push(two_pictures_row(facts.two_pictures_installed));
     rows.push(setup_row(facts.setup_done));
     if let Some(target) = target {
         rows.push(ok("Platform", target.tier.name(), target.tier.words()));
@@ -479,6 +482,23 @@ fn animals_row(installed: bool) -> Row {
     }
 }
 
+/// The second picture of an animal, optional and off by default (setup.sh's check_two_pictures).
+fn two_pictures_row(installed: bool) -> Row {
+    if installed {
+        ok(
+            "two pictures",
+            "the picture editor",
+            "ok (make --two-pictures)",
+        )
+    } else {
+        ok(
+            "two pictures",
+            "not set up",
+            "optional: model-maker setup --with-two-pictures (animals, and a 16 GB download more)",
+        )
+    }
+}
+
 /// How many needed things are missing.
 pub fn missing_count(rows: &[Row]) -> usize {
     rows.iter()
@@ -717,6 +737,15 @@ pub fn gather(repository: &Path, models: &Path) -> Facts {
             .join("ernie-image-turbo")
             .join("model_index.json")
             .is_file(),
+        two_pictures_installed: target.is_some_and(|t| {
+            repository
+                .join(crate::setup::ANIMAL_ENVIRONMENT)
+                .join(t.venv_python)
+                .is_file()
+        }) && models
+            .join("flux2-klein-4b")
+            .join("model_index.json")
+            .is_file(),
         simplify_found: crate::tools::simplify_tool(
             repository,
             system,
@@ -778,6 +807,7 @@ mod tests {
             },
             judge_installed: false,
             animals_installed: false,
+            two_pictures_installed: false,
             setup_done: crate::setup::Done::No,
             simplify_found: false,
             cxx_runtime_missing: Vec::new(),
@@ -803,27 +833,25 @@ mod tests {
     }
 
     #[test]
-    fn the_animals_row_is_never_missing_and_says_what_setup_sh_says() {
-        for installed in [false, true] {
-            let row = animals_row(installed);
-            assert!(matches!(row.verdict, Verdict::Ok(_)), "{installed}");
-        }
+    fn the_animals_rows_are_never_missing_and_say_what_setup_sh_says() {
         let setup =
             std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../setup.sh"))
                 .unwrap();
-        for installed in [false, true] {
-            let row = animals_row(installed);
-            let Verdict::Ok(words) = &row.verdict else {
-                unreachable!()
-            };
-            let theirs = words.replace(
-                "model-maker setup --with-animals",
-                "./setup.sh --with-animals",
-            );
-            assert!(
-                setup.contains(&format!("row \"animals\" \"{}\" \"{theirs}\"", row.found)),
-                "setup.sh says the animals row otherwise: {theirs}"
-            );
+        for row in [false, true].map(|there| [animals_row(there), two_pictures_row(there)]) {
+            for row in row {
+                let Verdict::Ok(words) = &row.verdict else {
+                    panic!("{row:?} is counted as missing")
+                };
+                let theirs = words.replace("model-maker setup --with", "./setup.sh --with");
+                assert!(
+                    setup.contains(&format!(
+                        "row \"{}\" \"{}\" \"{theirs}\"",
+                        row.check, row.found
+                    )),
+                    "setup.sh says the {} row otherwise: {theirs}",
+                    row.check
+                );
+            }
         }
     }
 

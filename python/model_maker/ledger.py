@@ -102,7 +102,8 @@ def settings_of(settings):
             "require_question_judge": getattr(settings, "require_question_judge", False),
             **({"attempt": settings.attempt} if getattr(settings, "attempt", 0) else {}),
             **({"triangles_kept": True} if getattr(settings, "triangles_kept", False) else {}),
-            **({"whiskers": False} if not getattr(settings, "whiskers", True) else {})}
+            **({"whiskers": False} if not getattr(settings, "whiskers", True) else {}),
+            **({"two_pictures": True} if getattr(settings, "two_pictures", False) else {})}
 
 
 def _card_peak_reset():

@@ -429,18 +429,20 @@ def _strand(body, marks, side, sign, row, column, rows, per_row, longest, root_r
     return None
 
 
-def whiskers(subject, corners, triangles, joints):
+def whiskers(subject, corners, triangles, joints, longest=None, radius_share=RADIUS_SHARE):
     """The whiskers of a made animal: {"part": {"name", "corners", "triangles", "colour"} or None, "record": what was
-    made or why none}. `joints`: the fitted skeleton's {name: position}. The body is only read."""
+    made or why none}. `joints`: the fitted skeleton's {name: position}. `longest`: the longest whisker as a share of
+    the head's width, when not the table's. The body is only read."""
     row = kind_of(subject)
     if row is None:
         return {"part": None, "record": None}
-    count, rows, longest, colour = row
+    count, rows, table_longest, colour = row
+    longest = table_longest if longest is None else longest
     body = Body(corners, triangles)
     marks = landmarks(corners, triangles, joints, body)
     if "why" in marks:
         return {"part": None, "record": {"part": None, "kind": subject.noun, "why": marks["why"]}}
-    root_radius = RADIUS_SHARE * marks["height"]
+    root_radius = radius_share * marks["height"]
     per = [count // rows + (1 if r < count % rows else 0) for r in range(rows)]
     strands, left_out = [], 0
     for r in range(rows):
@@ -477,10 +479,11 @@ def whiskers(subject, corners, triangles, joints):
     return {"part": part, "record": record, "marks": marks, "strands": strands}
 
 
-def made(subject, corners, triangles, skeleton, wanted=True, why_not="left out: --no-whiskers"):
+def made(subject, corners, triangles, skeleton, wanted=True, why_not="left out: --no-whiskers", seen=None):
     """The finish's step: the whiskers of a made animal of a kind that has them, from its fitted skeleton's record
-    (skeleton_report.record_of), or why there are none (`why_not` when they are not wanted). Never raises: a step
-    that breaks is said in the record, and the model is still made, without whiskers."""
+    (skeleton_report.record_of), or why there are none (`why_not` when they are not wanted). `seen`: what the job kept
+    of its front picture's whiskers (grown_whiskers.py), or None. Never raises: a step that breaks is said in the
+    record, and the model is still made, without whiskers."""
     def none(why):
         return {"part": None, "record": {"part": None, "kind": subject.noun, "why": why}}
 
@@ -490,6 +493,10 @@ def made(subject, corners, triangles, skeleton, wanted=True, why_not="left out: 
     if not joints:
         return none("no fitted skeleton: " + str((skeleton or {}).get("refused", "none")))
     try:
+        if seen is not None:
+            from . import grown_whiskers
+
+            return grown_whiskers.grown(subject, corners, triangles, joints, seen)
         return whiskers(subject, corners, triangles, joints)
     except Exception as error:   # an added part: whatever breaks in it, the model it is added to is still made
         return none(f"the whiskers step failed ({type(error).__name__}: {error})")

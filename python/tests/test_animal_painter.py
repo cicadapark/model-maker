@@ -100,7 +100,10 @@ def environment_python(root):
     return os.path.join(root, ".venv-animals", *(("Scripts", "python.exe") if WINDOWS else ("bin", "python")))
 
 
-class ThePainter(unittest.TestCase):
+class PainterFolder:
+    """A folder with the second environment's Python and a made-up child in it, for the tests of a painter's process
+    (the picture editor's too)."""
+
     @classmethod
     def setUpClass(cls):
         # On Windows the environment's Python is a real (empty) venv's, made once and copied into each test's folder:
@@ -144,6 +147,8 @@ class ThePainter(unittest.TestCase):
         with open(os.path.join(self.root, "how"), "w") as file:
             file.write(how)
 
+
+class ThePainter(PainterFolder, unittest.TestCase):
     def paint(self, answers=None, **changes):
         return animal_painter.paint(self.pictures, self.weights, self.root, self.under, query=answers or Answers(),
                                     child=self.child, **changes)

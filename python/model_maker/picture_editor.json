@@ -1,0 +1,8 @@
+{
+ "registry_id": "flux2-klein-4b",
+ "folder": "flux2-klein-4b",
+ "pipeline": "Flux2KleinPipeline",
+ "steps": 4,
+ "guidance": 1.0,
+ "side": 1024
+}

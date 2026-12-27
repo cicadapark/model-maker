@@ -194,3 +194,13 @@ class Animals(unittest.TestCase):
                               capture_output=True, text=True, timeout=60)
         self.assertEqual(done.returncode, 2)
         self.assertIn("--with-animals needs the question judge", done.stderr)
+
+    def test_the_second_picture_s_model_only_behind_its_own_option(self):
+        with open(SETUP) as file:
+            script = file.read()
+        self.assertIn("\ntwo_pictures=0\n", script)
+        self.assertIn("--with-two-pictures) animals=1; two_pictures=1 ;;", script)
+        self.assertRegex(script, r'\[ "\$two_pictures" -eq 1 \] && args\+=\(two-pictures\)')
+        done = subprocess.run(["bash", SETUP, "--with-two-pictures", "--without-question-judge", "--check-only"],
+                              capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 2)

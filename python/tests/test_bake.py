@@ -118,6 +118,22 @@ class NothingElseChanged(unittest.TestCase):
         np.testing.assert_array_equal(first, second)
 
 
+class ADenserPart(unittest.TestCase):
+    def test_a_spacing_given_keeps_the_reach_where_the_cloud_is_thin(self):
+        # A part painted again on its own is far denser; measured on all of it, the spacing is that part's, and the
+        # thin rest is no longer reached.
+        corners, triangles = np.array([[0.0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]]), np.array([[0, 1, 2], [0, 2, 3]])
+        thin = np.stack(np.meshgrid(*[np.arange(0.01, 1, 0.02)] * 2), -1).reshape(-1, 2)
+        dense = np.stack(np.meshgrid(*[np.linspace(0, 0.1, 120)] * 2), -1).reshape(-1, 2)
+        points = np.column_stack([np.vstack([thin, dense]), np.zeros(len(thin) + len(dense))])
+        cloud = (points, np.tile([0.0, 0, 1], (len(points), 1)), np.full((len(points), 3), 0.5))
+        grey = np.full((4, 3), 0.75)
+        as_measured = bake.baked(corners, triangles, grey, cloud, side=512)["coverage"]
+        spacing = bake.cloud_spacing(points[:len(thin)])
+        self.assertLess(as_measured, 0.9)
+        self.assertGreater(bake.baked(corners, triangles, grey, cloud, side=512, spacing=spacing)["coverage"], 0.99)
+
+
 class TouchedTexels(unittest.TestCase):
     def test_the_larger_of_two_starved_triangles_wins_a_shared_texel(self):
         # Two slivers across texel (row 5, column 5), the second twice as wide.

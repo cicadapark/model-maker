@@ -4,6 +4,13 @@ Each version's full note is on its release page (github.com/cicadapark/model-mak
 each are in [`docs/results.md`](docs/results.md), [`docs/objects.md`](docs/objects.md) and
 [`docs/history/`](docs/history/README.md).
 
+## 0.8.0
+
+- **An animal from two pictures.** `make --two-pictures` also paints a four-legged animal from the front and uses both
+  pictures: for its face and chest, and for whiskers as the front picture shows them. Off by default; set it up with
+  `./setup.sh --with-two-pictures` (a 16 GB download beside the animals'). Without the option nothing changes
+  ([animals](docs/animals.md#two-pictures---two-pictures)).
+
 ## 0.7.8
 
 - **Whiskers.** A made cat, cheetah, cougar, jaguar, fox or dog gets whiskers: thin tubes on the muzzle's whisker

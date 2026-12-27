@@ -221,6 +221,14 @@ class TheSumCheck(unittest.TestCase):
         registry.verify_folder("m", self.folder, self.registry)
         self.assertFalse(os.path.exists(cache))
 
+    def test_cached_bytecode_that_cannot_be_removed_is_refused_in_plain_words(self):
+        # A model folder on a read-only disk, where another program left its compiled copies.
+        cache = os.path.join(self.folder, "__pycache__")
+        os.makedirs(cache)
+        with mock.patch("shutil.rmtree", side_effect=OSError(30, "Read-only file system", "x.pyc")):
+            with self.assertRaisesRegex(registry.RefusedFile, "__pycache__: .*Read-only file system.*remove the folder"):
+                registry.verify_folder("m", self.folder, self.registry)
+
 
 class WithoutTheSumCheck(unittest.TestCase):
     """`--no-verify` skips reading each file for its sum, but the folder is still walked: unlisted code is refused."""

@@ -148,15 +148,17 @@ def cloud_spacing(cloud_points):
     return float(np.median(distances[:, 1]))
 
 
-def texel_colours(points, normals, spread_colours, cloud, density):
+def texel_colours(points, normals, spread_colours, cloud, density, spacing=None):
     """The colours (0-1) of points on the surface: from the painted views' pixels near each that face its way (the
-    colour cloud), else `spread_colours` (the colours spread to the corners, read at each point). Returns the colours
-    and which points the cloud covered."""
+    colour cloud), else `spread_colours` (the colours spread to the corners, read at each point). `spacing`: the
+    cloud's, when it is not to be measured on all of it (`baked`). Returns the colours and which points the cloud
+    covered."""
     colours = np.array(spread_colours, dtype=np.float64)
     covered = np.zeros(len(points), dtype=bool)
     if cloud is not None and len(cloud[0]):
         cloud_points, cloud_normals, cloud_colours = (np.asarray(c, dtype=np.float64) for c in cloud)
-        reach = CLOUD_REACH_SPACINGS * max(cloud_spacing(cloud_points), 0.5 / density)
+        spacing = cloud_spacing(cloud_points) if spacing is None else spacing
+        reach = CLOUD_REACH_SPACINGS * max(spacing, 0.5 / density)
         tree = cKDTree(cloud_points)
         distances, nearest = tree.query(points, k=CLOUD_NEIGHBOURS, distance_upper_bound=reach)
         found = np.isfinite(distances)
@@ -214,11 +216,12 @@ def touched_texels(xy, triangles, starved, owned, side):
     return rows[first], cols[first], starved[which[first]], w[first]
 
 
-def baked(corners, triangles, corner_colours, cloud=None, side=DEFAULT_SIDE):
-    """The baked texture and what it covers. `corner_colours` (0-1) are the colours spread to every corner; `cloud`
-    (points, normals, colours) the painted views' pixels on the surface, or None. Returns a dict: corners,
-    triangles, uvs (per split corner), texture (side x side x 3, 0-1), coverage (the share of the surface's texels a
-    painted pixel coloured), coverage_picture."""
+def baked(corners, triangles, corner_colours, cloud=None, side=DEFAULT_SIDE, spacing=None):
+    """The baked texture and what it covers. `corner_colours` (0-1) are the colours spread to every
+    corner; `cloud` (points, normals, colours) the painted views' pixels on the surface, or None. `spacing`: the
+    cloud's spacing where parts of it are far denser than the rest (a head painted again on its own): that of the rest;
+    None measures it. Returns a dict: corners, triangles, uvs (per split corner), texture (side x side x 3, 0-1),
+    coverage (the share of the surface's texels a painted pixel coloured), coverage_picture."""
     split_corners, split_triangles, uv, original, density = atlas(corners, triangles, side)
     split_colours = corner_colours[original]
     xy = uv * side
@@ -239,7 +242,7 @@ def baked(corners, triangles, corner_colours, cloud=None, side=DEFAULT_SIDE):
     normals, _ = M.face_normals_and_areas(split_corners, split_triangles)
     surface_normals = normals[texel_triangle]
     spread = np.einsum("pk,pkc->pc", texel_bary, split_colours[tri])
-    colours, covered = texel_colours(surface_points, surface_normals, spread, cloud, density)
+    colours, covered = texel_colours(surface_points, surface_normals, spread, cloud, density, spacing)
     texture = np.zeros((side, side, 3))
     filled = np.zeros((side, side), dtype=bool)
     texture[rows, cols] = np.clip(colours, 0, 1)

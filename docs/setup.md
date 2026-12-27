@@ -184,6 +184,18 @@ with a fixed argument list and a clean environment, and it ends before the cut-o
 model at a time. Animals also need the question judge: it chooses each animal's picture (docs/animals.md).
 Animals need a graphics card with 16 GB; 12 GB is not claimed (the measurement is in docs/animals.md).
 
+### Two pictures of an animal (optional, off by default)
+
+`./setup.sh --with-two-pictures` (on Windows `model-maker.exe setup --with-two-pictures`) adds what
+`make --two-pictures` needs ([animals](animals.md#two-pictures---two-pictures)):
+
+- the picture editor, FLUX.2 [klein] 4B (Black Forest Labs, Apache-2.0), 16 GB, at the revision the registry pins,
+  every file checked;
+- all that `--with-animals` adds, as the editor runs in the animal painter's environment.
+
+The editor runs as its own process (`python/model_maker/picture_editor_child.py`), as the animal painter does. The faces
+are found with DINOv2 (Meta, Apache-2.0), which is part of TripoSG's download: nothing more is fetched for it.
+
 ## On a 12 GB card
 
 Two changes let a 12 GB card make objects; neither changes what is made.
@@ -274,7 +286,7 @@ The archive also holds `model-maker-companion.exe`, a small window that runs the
 terminal ([companion.md](companion.md)).
 
 **The builds are not signed yet.** Each release publishes the archive's SHA-256 in two places on two hosts: the
-release's `SHA256SUMS` and https://cicadapark.com/model-maker/0.7.8/SHA256SUMS (for this version); check it before
+release's `SHA256SUMS` and https://cicadapark.com/model-maker/0.8.0/SHA256SUMS (for this version); check it before
 you run anything. Never switch a protection of Windows off for model-maker.
 
 Three ways to install it, the first one recommended:
@@ -282,17 +294,17 @@ Three ways to install it, the first one recommended:
 1. **The one-line install.** In PowerShell (no administrator rights needed):
 
    ```
-   powershell -ExecutionPolicy Bypass -c "irm https://github.com/cicadapark/model-maker/releases/download/v0.7.8/install.ps1 | iex"
+   powershell -ExecutionPolicy Bypass -c "irm https://github.com/cicadapark/model-maker/releases/download/v0.8.0/install.ps1 | iex"
    ```
 
    `-ExecutionPolicy Bypass` lasts for that one PowerShell only. `install.ps1` is short: read it first. It downloads
    the release's zip, checks its SHA-256 against the sum written in the script **and** the copy on cicadapark.com
-   (https://cicadapark.com/model-maker/0.7.8/SHA256SUMS), refuses if either differs, and unpacks it into `%LOCALAPPDATA%\model-maker\model-maker-<version>` (or under the folder
+   (https://cicadapark.com/model-maker/0.8.0/SHA256SUMS), refuses if either differs, and unpacks it into `%LOCALAPPDATA%\model-maker\model-maker-<version>` (or under the folder
    `MODEL_MAKER_HOME` names). It never replaces an existing install (that folder may hold your models), asks for no
    administrator rights and changes no setting. It prints the next command, `model-maker.exe setup`.
 2. **The plain download.** Download the zip from the release page and check its sum with
    `Get-FileHash -Algorithm SHA256 <the zip>` against both published sums: the release's `SHA256SUMS` and
-   https://cicadapark.com/model-maker/0.7.8/SHA256SUMS. A browser marks the downloaded file as
+   https://cicadapark.com/model-maker/0.8.0/SHA256SUMS. A browser marks the downloaded file as
    from the internet, and Explorer's "Extract all" carries that mark to the program, so Windows shows "Windows
    protected your PC" when it starts: that is the missing signature, said honestly. Choose "More info", check the
    name, and run it only if the sums matched.

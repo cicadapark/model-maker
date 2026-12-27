@@ -739,6 +739,9 @@ def order_of(report):
         # Made with --no-whiskers: the remake leaves them out too.
         if kept.get("whiskers") is False:
             settings["whiskers"] = False
+        # Made with --two-pictures: the remake has its second picture too.
+        if kept.get("two_pictures") is True:
+            settings["two_pictures"] = True
         lead = kept.get("lead")
         if lead is not None:
             if lead not in words.LEADS:

@@ -26,7 +26,8 @@ from .kept import Kept
 
 MODEL_FOLDERS = {"flux1-schnell": "flux1-schnell", "birefnet": "birefnet", "triposg": "triposg",
                  "mv-adapter": "mv-adapter", "sdxl-base-1.0": "sdxl-base-1.0", "sdxl-vae": "sdxl-vae-fp16-fix",
-                 "siglip2-so400m": "siglip2-so400m-patch14-384", "ernie-image-turbo": "ernie-image-turbo"}
+                 "siglip2-so400m": "siglip2-so400m-patch14-384", "ernie-image-turbo": "ernie-image-turbo",
+                 "flux2-klein-4b": "flux2-klein-4b"}
 MODELS_USED = list(credentials.OBJECT_MODELS)
 # SigLIP 2: whether each try shows the thing asked for (subject_judge), and for a thing with a lid, cover or doors,
 # whether they are shut or open as asked (state_judge). A thing with a lid, cover or doors is not made without it; the
@@ -54,7 +55,7 @@ class Settings:
                  triangles=DEFAULT_TRIANGLES, texture=DEFAULT_TEXTURE, verify=True, verify_full=False,
                  lead=words.DEFAULT_LEAD, paint_steps=None, picture_rounds=MOST_PICTURE_ROUNDS, touch_up_views=None, touch_up_strength=None,
                  require_lettering=False, require_question_judge=False, attempt=0, safety_question=False,
-                 triangles_kept=False, whiskers=True):
+                 triangles_kept=False, whiskers=True, two_pictures=False):
         from .paint import STEPS
         from .touch_up import MOST_VIEWS, STRENGTH
 
@@ -66,6 +67,8 @@ class Settings:
         self.triangles_kept = triangles_kept
         # Whiskers on the animals that have them (whiskers.py); `make --no-whiskers` leaves them out.
         self.whiskers = whiskers
+        # A four-legged animal painted from the front too (two_pictures.py): `make --two-pictures`.
+        self.two_pictures = two_pictures
         self.lead, self.paint_steps, self.picture_rounds = lead, paint_steps or STEPS, picture_rounds
         self.touch_up_views = MOST_VIEWS if touch_up_views is None else touch_up_views
         self.touch_up_strength = STRENGTH if touch_up_strength is None else touch_up_strength
@@ -112,7 +115,7 @@ class JobMismatch(Exception):
     """A job folder that holds another prompt's job, or the same prompt's made with other options."""
 
 
-def job_folder(out, prompt, size_m=None, stands=None, symmetric=None, attempt=0, triangles=None):
+def job_folder(out, prompt, size_m=None, stands=None, symmetric=None, attempt=0, triangles=None, two_pictures=False):
     """A job's folder under `out`: its prompt's slug and a short hash of the prompt as read and the options given, so
     two prompts or two sizes never share a folder (by the slug alone, "a long wooden dining table, dark oak" and "...,
     pale pine" would share one, and every prompt with no Latin letters would be "object": the second `make` would
@@ -124,6 +127,9 @@ def job_folder(out, prompt, size_m=None, stands=None, symmetric=None, attempt=0,
     if triangles is not None:
         # A budget given (`make --triangles`) is its own job too; without one the folder stays as it was.
         key = json.dumps([*json.loads(key), {"triangles": triangles}])
+    if two_pictures:
+        # So is a job with a second picture (`make --two-pictures`).
+        key = json.dumps([*json.loads(key), {"two_pictures": True}])
     return os.path.join(out, f"{words.slug_of(prompt)}-{hashlib.sha256(key.encode()).hexdigest()[:8]}")
 
 
@@ -488,10 +494,11 @@ def wants_whiskers(record):
     return (record.get("settings") or {}).get("whiskers", True)
 
 
-def whiskers_wanted(record, subject):
+def whiskers_wanted(record, subject, seen=None):
     """(whether the finish adds whiskers, why not): not to a kind without them, not with --no-whiskers, and not when a
-    budget given (`make --triangles`) would leave the body under LEAST_TRIANGLES: then the body keeps all of it."""
-    from . import whiskers
+    budget given (`make --triangles`) would leave the body under LEAST_TRIANGLES: then the body keeps all of it.
+    `seen`: the whiskers its front picture showed (two_pictures.remembered_whiskers)."""
+    from . import grown_whiskers, whiskers
 
     if whiskers.kind_of(subject) is None:
         return False, "a kind without whiskers"
@@ -499,7 +506,7 @@ def whiskers_wanted(record, subject):
         return False, "left out: --no-whiskers"
     budget = record.get("settings") or {}
     if budget.get("triangles_kept") and budget.get("triangles") is not None and \
-            budget["triangles"] - whiskers.most_triangles(subject) < LEAST_TRIANGLES:
+            budget["triangles"] - grown_whiskers.most_triangles(subject, seen) < LEAST_TRIANGLES:
         return False, f"left out: --triangles {budget['triangles']} leaves no room for them"
     return True, ""
 
@@ -560,13 +567,45 @@ def shape_job(job, settings, shape_net, found, report):
             break
     best = max(tries, key=lambda t: tuple(t["score"]))
     job.record["shape"] = {"seed": best["seed"], "tries": tries}
+    from . import two_pictures
+
+    write_shape = shape_put_right(job, best["seed"], report) if two_pictures.used(job.record) else \
+        lambda path: shutil.copyfile(job.path(f"shape-{best['seed']}.npz"), path)
     job.timed("shape", time.time() - started)
     # The record first, the shape (which marks the stage done) last, whole or not at all.
-    written(job.path("shape.npz"), lambda path: shutil.copyfile(job.path(f"shape-{best['seed']}.npz"), path))
+    written(job.path("shape.npz"), write_shape)
     found.update({"tries": len(tries), "seed": best["seed"],
                   "first_passed": all(c["passed"] for c in tries[0]["checks"] if c.get("counted", True)),
                   "faults": sorted({c["name"] for t in tries for c in t["checks"]
                                     if not c["passed"] and c.get("counted", True)})})
+
+
+def left_as_made(job, what, error, report):
+    """The words for a step of the second picture that failed for one animal: said, and kept in its record. Such a
+    step never costs the animal; it goes on as it is made without the step."""
+    why = str(error) if type(error).__name__ == "NoHead" else f"{type(error).__name__}: {error}"
+    report(f"{job['slug']}: {what}: {why}")
+    return {"why": why}
+
+
+def shape_put_right(job, seed, report):
+    """How the kept shape is written for an animal with a second picture: the small faults of its head put right first
+    (shape_fixes.py). A head that cannot be measured leaves the shape as made."""
+    from . import shape_fixes, whiskers
+
+    made = np.load(job.path(f"shape-{seed}.npz"))
+    corners, triangles = made["corners"], made["triangles"]
+    try:
+        fixed, nostrils, record = shape_fixes.fixed(corners.astype(np.float64), triangles.astype(np.int64),
+                                                    whiskers.kind_of(job.subject) is not None,
+                                                    getattr(job.subject, "noun", ""))
+        report(f"{job['slug']}: the shape's head: {record}")
+    except Exception as error:  # noqa: BLE001 - said, and the shape stays as made
+        fixed, nostrils = corners, np.zeros((0, 3))
+        record = left_as_made(job, "the shape's head stays as made", error, report)
+    job.record["shape"]["head_fixes"] = record
+    return lambda path: np.savez_compressed(path, corners=fixed.astype(corners.dtype), triangles=triangles,
+                                            nostrils=nostrils)
 
 
 def paint_stage(jobs, settings, report=print, kept=None, keep_going=False):
@@ -610,7 +649,7 @@ class LazyInpainter:
 
 
 def paint_job(job, settings, painter, report, inpainter=None):
-    from . import touch_up
+    from . import touch_up, two_pictures
 
     started = time.time()
     shape = np.load(job.path("shape.npz"))
@@ -618,6 +657,9 @@ def paint_job(job, settings, painter, report, inpainter=None):
     mask = np.asarray(Image.open(job.path("mask.png"))) > 127
     colours, known, cloud, views, record = painted_views(job, painter, shape, rgb, mask, settings, report)
     job.record["paint"] = {"steps": settings.paint_steps, "six_views": record}
+    head_painted = False
+    if two_pictures.used(job.record):
+        cloud, views, head_painted = painted_from_front(job, painter, shape, mask, cloud, views, settings, report)
     sources = np.zeros(len(cloud[0]), dtype=np.int16)
     if inpainter is not None and settings.touch_up_views:
         # What the six views missed, painted from views chosen to see it, the fill judged (see touch_up).
@@ -627,21 +669,65 @@ def paint_job(job, settings, painter, report, inpainter=None):
             views_out=job.path("views"), models=job_models(job))
         touched["strength"] = settings.touch_up_strength
         job.record["paint"]["touch_up"] = touched
-    job.timed("paint", time.time() - started - getattr(inpainter, "load_seconds", 0.0))
-    # The record first, the paint (which marks the stage done) last, whole or not at all.
-    written(job.path("painted.npz"), lambda path: np.savez_compressed(
-        path, colours=colours.astype(np.float32), known=known, cloud_points=cloud[0], cloud_normals=cloud[1],
-        cloud_colours=cloud[2], cloud_from=sources,
+    paint = {
+        "colours": colours.astype(np.float32), "known": known, "cloud_points": cloud[0], "cloud_normals": cloud[1],
+        "cloud_colours": cloud[2], "cloud_from": sources,
         # Each point's view (-1 the touch-up's), and each view's direction towards its camera: the bake leaves a
         # view's point out where another view painted the place more squarely (view_agreement).
-        cloud_view=np.concatenate([views["view_of"], np.full(len(sources) - len(views["view_of"]), -1, np.int8)]),
-        view_directions=views["directions"]))
+        "cloud_view": np.concatenate([views["view_of"], np.full(len(sources) - len(views["view_of"]), -1, np.int8)]),
+        "view_directions": views["directions"]}
+    if head_painted:
+        paint = joined_on_the_head(job, paint, shape, mask, report)
+    job.timed("paint", time.time() - started - getattr(inpainter, "load_seconds", 0.0))
+    # The record first, the paint (which marks the stage done) last, whole or not at all.
+    written(job.path("painted.npz"), lambda path: np.savez_compressed(path, **paint))
+
+
+def painted_from_front(job, painter, shape, mask, cloud, views, settings, report):
+    """An animal with a second picture: the front of its body and its head painted again from it (head_pass.py).
+    Returns (the cloud, its views, whether they were). A head that cannot be measured leaves the paint as it was."""
+    from . import credentials, head_pass, two_pictures
+
+    started = time.time()
+    try:
+        cloud, views, pictures, record = head_pass.painted_again(
+            painter, shape["corners"].astype(np.float64), shape["triangles"].astype(np.int64), mask,
+            two_pictures.references(job), words.paint_prompt(job.subject), job.record["paint"]["six_views"]["kept_seed"],
+            settings.paint_steps, cloud, views, report)
+    except Exception as error:  # noqa: BLE001 - said, and the paint stays as it was
+        job.record["paint"]["from_front"] = left_as_made(job, "the head is not painted again", error, report)
+        return cloud, views, False
+    for name, image in pictures.items():
+        credentials.save_picture(image, job.path("views", name), job_models(job))
+    job.record["paint"]["from_front"] = {**record, "seconds": round(time.time() - started, 1)}
+    return cloud, views, True
+
+
+def joined_on_the_head(job, paint, shape, mask, report):
+    """The paint with one view for each place of the head (paint_join.py); without the head's own views when they
+    cannot be joined."""
+    from . import paint_join, view_agreement, whiskers
+
+    try:
+        paint, record = paint_join.joined(paint, shape["corners"].astype(np.float64),
+                                          shape["triangles"].astype(np.int64),
+                                          whiskers.kind_of(job.subject) is None,
+                                          job.record["two_pictures"]["side_eye"], mask, shape["nostrils"])
+    except Exception as error:  # noqa: BLE001 - said, and the head keeps the paint of the whole body's views
+        job.record["paint"]["joined"] = left_as_made(job, "the head's own views are left out", error, report)
+        of_body = paint["cloud_view"] < view_agreement.HEAD_VIEWS_FROM
+        return {**paint, **{name: paint[name][of_body] for name in paint_join.POINT_ARRAYS},
+                "view_directions": paint["view_directions"][:view_agreement.HEAD_VIEWS_FROM]}
+    job.record["paint"]["joined"] = record
+    report(f"{job['slug']}: the painted views joined on the head: {record}")
+    return paint
 
 
 def job_models(job):
     """The models that made a job's object, its pictures' painter the one its record names (an animal's: the animal
     painter; an object's: the list as it always was)."""
-    return credentials.painted_by(credentials.OBJECT_MODELS, credentials.painter_of(job.record))
+    return credentials.painted_by(credentials.OBJECT_MODELS, credentials.painter_of(job.record),
+                                  credentials.is_edited(job.record))
 
 
 def painted_views(job, painter, shape, rgb, mask, settings, report):
@@ -794,6 +880,7 @@ def finished(job, settings, report=print):
     checks, measures, overlay = judgement.checks, judgement.measures, judgement.overlay
     painted = None
     views_agree = None
+    body_spacing = None
     if job.has("painted.npz"):
         painted = np.load(job.path("painted.npz"))
         colours, cloud = judgement.paint_followed(made_corners, painted)
@@ -801,7 +888,15 @@ def finished(job, settings, report=print):
             # One view per place: where two views see a surface, the squarer one's points only (view_agreement).
             keep = view_agreement.one_view_per_place(painted["cloud_points"], painted["cloud_normals"],
                                                      painted["cloud_view"], painted["view_directions"])
+            if "chosen" in painted.files:
+                # A head painted from two pictures: its views are joined already (paint_join.py).
+                keep = keep | painted["chosen"]
             cloud = tuple(np.asarray(part)[keep] for part in cloud)
+            view_of = painted["cloud_view"]
+            if (view_of >= view_agreement.HEAD_VIEWS_FROM).any():
+                # The head's own views are far denser: how far the bake reaches comes from the views of the whole.
+                of_body = ((view_of >= 0) & (view_of < view_agreement.HEAD_VIEWS_FROM))[keep]
+                body_spacing = bake.cloud_spacing(np.asarray(cloud[0], np.float64)[of_body])
             views_agree = (job.record.get("paint", {}).get("six_views") or
                            {"tries": [{"seed": PAINT_SEED, **view_agreement.measured(
                                painted["cloud_points"], painted["cloud_normals"], painted["cloud_colours"],
@@ -811,14 +906,17 @@ def finished(job, settings, report=print):
         report(f"{job['slug']}: not painted; baked in plain clay")
         colours, cloud = np.full((len(corners), 3), 0.75), None
     # An animal with whiskers (whiskers.py): their triangles come out of a budget given (`make --triangles`).
+    from . import grown_whiskers, two_pictures
     from . import whiskers as whisker_part
 
-    with_whiskers, whiskers_why = whiskers_wanted(job.record, subject)
+    seen_whiskers = two_pictures.remembered_whiskers(job)
+    with_whiskers, whiskers_why = whiskers_wanted(job.record, subject, seen_whiskers)
     corners, triangles, colours, cut = within_budget(job.record, corners, triangles, colours,
-                                                     whisker_part.most_triangles(subject) if with_whiskers else 0)
+                                                     grown_whiskers.most_triangles(subject, seen_whiskers)
+                                                     if with_whiskers else 0)
     if cut is not None:
         measures["budget_cut"] = cut
-    baked = bake.baked(corners, triangles, colours, cloud, settings.texture)
+    baked = bake.baked(corners, triangles, colours, cloud, settings.texture, spacing=body_spacing)
     paint_checks = [inspection.coverage_check(baked["coverage"], baked["coverage_all_texels"])] if cloud is not None \
         else []
     views = [job.path("views", f"view-{k}.png") for k in range(6)]
@@ -937,7 +1035,7 @@ def finished(job, settings, report=print):
     whiskers_made = None
     if whisker_part.kind_of(subject) is not None:
         whiskers_made = whisker_part.made(subject, baked["corners"], baked["triangles"], skeleton, with_whiskers,
-                                          whiskers_why)
+                                          whiskers_why, seen_whiskers)
         job.record["whiskers"] = measures["whiskers"] = whiskers_made["record"]
         if whiskers_made["part"] is not None:
             parts.append(whiskers_made["part"])
@@ -948,7 +1046,8 @@ def finished(job, settings, report=print):
     job.record["status"] = "passes every check" if all(c["passed"] for c in every) else \
         "fails: " + "; ".join(c["name"] for c in every if not c["passed"])
     judged_by_siglip = chosen.get("state_judged") or chosen.get("subject_judged")
-    models_used = registry.used_record(list(credentials.painted_by(MODELS_USED, credentials.painter_of(job.record)))
+    models_used = registry.used_record(list(credentials.painted_by(MODELS_USED, credentials.painter_of(job.record),
+                                                              credentials.is_edited(job.record)))
                                        + ([STATE_MODEL] if judged_by_siglip else []))
     slug = job["slug"]
     provenance = {
@@ -988,6 +1087,9 @@ def finished(job, settings, report=print):
     }
     pictures = {"picture.png": (pages.thumbnail(picture, 360), "the picture it was made from"),
                 "picture-cut.png": (pages.thumbnail(pages.mask_picture(mask), 360), "its cut-out")}
+    if two_pictures.used(job.record):
+        pictures["picture-front.png"] = (pages.thumbnail(Image.open(two_pictures.path(job, "front.png")), 360),
+                                         "the same animal from the front, painted by the picture editor")
     for seed, result in job.record.get("picture", {}).get("tries", {}).items():
         if os.path.exists(job.path("pictures", f"{seed}.png")):
             words_said = "passes" if result["passed"] else "fails: " + "; ".join(
@@ -1026,7 +1128,8 @@ def finished(job, settings, report=print):
         written(job.path(f"{slug}.skeleton.json"), lambda path: skeleton_report.file_written(path, skeleton))
     # Every picture of the job with its content credentials: the report's written signed, any made before model-maker
     # signed its pictures signed now (their pixels as they are); the sidecar and the report say what holds.
-    pages.pictures_written(job.path("report"), pictures, signed=True, painter=credentials.painter_of(job.record))
+    pages.pictures_written(job.path("report"), pictures, signed=True, painter=credentials.painter_of(job.record),
+                           edited=credentials.is_edited(job.record))
     marking = credentials.marked_pictures(credentials.job_pictures(job.folder), job.folder)
     provenance["content_credentials"] = marking
     written(job.path(f"{slug}.provenance.json"), lambda path: _json_to(path, provenance))
@@ -1247,6 +1350,11 @@ def run(jobs, settings, report=print, stages=("pictures", "shape", "paint", "fin
                 if not job.set_aside and not job.has("picture.png"):
                     not_made(job, f"{NEEDS_QUESTION_JUDGE}: {why}", report)
                     job.set_aside = True
+    if getattr(settings, "two_pictures", False) and "shape" in stages:
+        from . import two_pictures
+
+        # Said before anything is painted: an animal asked for with two pictures is not quietly made with one.
+        two_pictures.asked_for(jobs, settings, report, (kept or Kept()).checked)
     # The batch's folder: where each stage's measured need of the computer's memory is kept (memory.py).
     out = os.path.dirname(os.path.abspath(jobs[0].folder)) if jobs else None
     for stage in stages:
@@ -1258,6 +1366,11 @@ def run(jobs, settings, report=print, stages=("pictures", "shape", "paint", "fin
             jobs = [job for job in jobs if not job.set_aside]
         if stage == "shape" and settings.safety_question:
             safety_checked(jobs, settings, report)
+            jobs = [job for job in jobs if not job.set_aside]
+        if stage == "shape" and getattr(settings, "two_pictures", False):
+            from . import two_pictures
+
+            two_pictures.stage(jobs, settings, report, (kept or Kept()).counting())
             jobs = [job for job in jobs if not job.set_aside]
         if not any(stage_wanted(job, stage, settings.texture) or (stage == "finish" and not keep_going)
                    for job in jobs):

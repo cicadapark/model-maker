@@ -33,6 +33,10 @@ REMOVE_SECONDS = 30
 BAD_REQUEST, OUT_OF_MEMORY = 2, 3
 
 
+# The name its messages give it; the picture editor (picture_editor.py) runs the same way under its own.
+NAME = "The animal painter"
+
+
 class Failed(Exception):
     """The animal painter could not paint; the words are for the user."""
 
@@ -126,17 +130,17 @@ def own_card_mb(query=None):
     return None
 
 
-def room_on_card(free_mb, need_mb=FREE_CARD_NEED_MB, query=None):
+def room_on_card(free_mb, need_mb=FREE_CARD_NEED_MB, query=None, what="An animal"):
     """Failed when the card has too little free memory for the painter. The words name this run itself only when
     what it holds on the card is the cause (a process that used the card for objects keeps some until it ends)."""
     if free_mb is None or free_mb >= need_mb:
         return
     own_mb = own_card_mb(query)
     if own_mb and free_mb + own_mb >= need_mb:
-        raise Failed(f"An animal needs {need_mb:,} MiB of free card memory; {free_mb:,} MiB is free, and this "
+        raise Failed(f"{what} needs {need_mb:,} MiB of free card memory; {free_mb:,} MiB is free, and this "
                      f"model-maker run itself holds {own_mb:,} MiB of the card from the objects it made before. "
                      "Make the animal in a run of its own.")
-    raise Failed(f"An animal needs {need_mb:,} MiB of free card memory; {free_mb:,} MiB is free. "
+    raise Failed(f"{what} needs {need_mb:,} MiB of free card memory; {free_mb:,} MiB is free. "
                  "Close other programs using the card and run the same command again.")
 
 
@@ -150,13 +154,13 @@ def on_card(pid, query=None):
     return str(pid) in {line.strip() for line in found.stdout.splitlines()}
 
 
-def wait_card_free(pid, seconds=CARD_FREE_SECONDS, query=None, sleep=time.sleep):
+def wait_card_free(pid, seconds=CARD_FREE_SECONDS, query=None, sleep=time.sleep, who=NAME):
     """Wait until the ended child no longer holds the card. Inside a container nvidia-smi may not list its processes:
     then this passes at once, which is harmless, as the child has already exited."""
     deadline = time.time() + seconds
     while on_card(pid, query):
         if time.time() >= deadline:  # >=: Windows' clock moves in steps of about 16 ms
-            raise Failed("The animal painter ended but still holds the graphics card; run the same command again.")
+            raise Failed(f"{who} ended but still holds the graphics card; run the same command again.")
         sleep(0.5)
 
 
@@ -201,18 +205,18 @@ def last_words(log):
 KEPT_LOG = "animal-painter-failed.log"
 
 
-def kept_log(log, under):
+def kept_log(log, under, name=KEPT_LOG):
     """The failed painter's whole log copied beside its work folder (which is removed): the cause of an error is often
     lines above its last one (30 Nov: Windows' import error said "look up to see it"). Its path, or None."""
     try:
-        kept = os.path.join(under, KEPT_LOG)
+        kept = os.path.join(under, name)
         shutil.copyfile(log, kept)
         return kept
     except OSError:
         return None
 
 
-def checked_pictures(work, asked, side):
+def checked_pictures(work, asked, side, who=NAME):
     """The pictures the child says it made, each checked here: present, its sum as computed here, a side x side RGB
     picture. Returns [(asked picture, loaded picture)] in the asked order, and the child's result."""
     from PIL import Image
@@ -223,25 +227,62 @@ def checked_pictures(work, asked, side):
             result = json.load(file)
         reported = {p["file"]: p for p in result["pictures"]}
     except (OSError, ValueError, KeyError, TypeError) as error:
-        raise Failed(f"The animal painter's result could not be read ({type(error).__name__}).") from error
+        raise Failed(f"{who}'s result could not be read ({type(error).__name__}).") from error
     made = []
     for picture in asked:
         file = os.path.join(work, picture["file"])
         said = reported.get(picture["file"])
         if said is None or not os.path.isfile(file):
-            raise Failed(f"The animal painter did not make the picture for seed {picture['seed']}.")
+            raise Failed(f"{who} did not make the picture for seed {picture['seed']}.")
         if sha256_of(file) != said.get("sha256"):
-            raise Failed(f"The animal painter's picture for seed {picture['seed']} is not the one it reported.")
+            raise Failed(f"{who}'s picture for seed {picture['seed']} is not the one it reported.")
         try:
             with Image.open(file, formats=("PNG",)) as opened:
                 loaded = opened.convert("RGB") if opened.mode != "RGB" else opened.copy()
         except OSError as error:
-            raise Failed(f"The animal painter's picture for seed {picture['seed']} cannot be read.") from error
+            raise Failed(f"{who}'s picture for seed {picture['seed']} cannot be read.") from error
         if loaded.size != (side, side):
-            raise Failed(f"The animal painter's picture for seed {picture['seed']} is {loaded.size[0]} x "
+            raise Failed(f"{who}'s picture for seed {picture['seed']} is {loaded.size[0]} x "
                          f"{loaded.size[1]}, not {side} x {side}.")
         made.append((picture, loaded))
     return made, result
+
+
+def child_run(who, python, child, work, request, seconds, under, popen=subprocess.Popen, query=None, log_name=KEPT_LOG):
+    """One run of a picture model's own process: `request` written to its work folder, the child started, waited for
+    within `seconds`, and gone from the card. Failed, in plain words with `who` for its name, in every other ending."""
+    request_file = os.path.join(work, "request.json")
+    with open(request_file, "w") as file:
+        json.dump(request, file)
+    log = os.path.join(work, "painter.log")
+    with open(log, "wb") as said:
+        process = popen([python, "-I", "-B", child, "--request", request_file, "--out", work],
+                        stdin=subprocess.DEVNULL, stdout=said, stderr=subprocess.STDOUT, cwd=work,
+                        env=child_environment(work), **processes.start_options(_dies_with_parent))
+    processes.tie_to_this_process(process)
+    try:
+        code = process.wait(timeout=seconds)
+    except subprocess.TimeoutExpired:
+        processes.stop(process)
+        raise Failed(f"{who} did not finish in {seconds} s; nothing was made.") from None
+    except BaseException:
+        processes.stop(process)
+        raise
+    if code == OUT_OF_MEMORY:
+        raise Failed(f"{who} ran out of card memory. Close other programs using the card and run the "
+                     "same command again.")
+    if code != 0:
+        kept = kept_log(log, under, log_name)
+        raise Failed(f"{who} failed (exit {code}): {last_words(log)}" + (f" (its whole log: {kept})" if kept else ""))
+    wait_card_free(child_pid(work, process.pid), query=query, who=who)
+
+
+def work_folder(under, prefix):
+    """A new private folder for a child, as an absolute path: the child runs in it, so a relative one would point
+    nowhere from inside it."""
+    work = os.path.abspath(tempfile.mkdtemp(prefix=prefix, dir=under))
+    os.chmod(work, 0o700)
+    return work
 
 
 def paint(pictures, weights, root, under, popen=subprocess.Popen, query=None, child=CHILD_FILE):
@@ -252,40 +293,14 @@ def paint(pictures, weights, root, under, popen=subprocess.Popen, query=None, ch
     python = python_of(root)
     painter_settings = settings()
     room_on_card(free_card_mb(query), query=query)
-    # Absolute: the child runs in this folder, so a relative path given here would point nowhere from inside it.
-    work = os.path.abspath(tempfile.mkdtemp(prefix="animal-painter-", dir=under))
-    os.chmod(work, 0o700)
+    work = work_folder(under, "animal-painter-")
     try:
         asked = [{"words": p["words"], "seed": int(p["seed"]), "file": f"picture-{k:03d}.png"}
                  for k, p in enumerate(pictures)]
-        request = os.path.join(work, "request.json")
-        with open(request, "w") as file:
-            json.dump({"format": 1, "weights": os.path.abspath(weights), "settings": painter_settings,
-                       "pictures": asked}, file)
-        log = os.path.join(work, "painter.log")
-        limit = START_SECONDS + SECONDS_A_PICTURE * len(asked)
         started = time.time()
-        with open(log, "wb") as said:
-            process = popen([python, "-I", "-B", child, "--request", request, "--out", work],
-                            stdin=subprocess.DEVNULL, stdout=said, stderr=subprocess.STDOUT, cwd=work,
-                            env=child_environment(work), **processes.start_options(_dies_with_parent))
-        processes.tie_to_this_process(process)
-        try:
-            code = process.wait(timeout=limit)
-        except subprocess.TimeoutExpired:
-            processes.stop(process)
-            raise Failed(f"The animal painter did not finish in {limit} s; nothing was made.") from None
-        except BaseException:
-            processes.stop(process)
-            raise
-        if code == OUT_OF_MEMORY:
-            raise Failed("The animal painter ran out of card memory. Close other programs using the card and run the "
-                         "same command again.")
-        if code != 0:
-            kept = kept_log(log, under)
-            raise Failed(f"The animal painter failed (exit {code}): {last_words(log)}"
-                         + (f" (its whole log: {kept})" if kept else ""))
-        wait_card_free(child_pid(work, process.pid), query=query)
+        child_run(NAME, python, child, work,
+                  {"format": 1, "weights": os.path.abspath(weights), "settings": painter_settings, "pictures": asked},
+                  START_SECONDS + SECONDS_A_PICTURE * len(asked), under, popen, query)
         made, result = checked_pictures(work, asked, painter_settings["side"])
         result["wall_seconds"] = round(time.time() - started, 1)
         return made, result

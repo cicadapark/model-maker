@@ -12,6 +12,12 @@ repository's root:
 | `object_checks`, `weapon_checks`, `inspection` | the measured checks |
 | `carving` | a web the shape model put in a hole the picture shows (a jug's handle) cut away by the picture's silhouette |
 | `render`, `bake`, `glb`, `report` | our rasteriser, the texture bake, the `.glb` with its marks, the report page |
+| `two_pictures`, `picture_editor` | an animal's front picture and what is made of both (`make --two-pictures`), the picture editor's process |
+| `animal_face`, `clean_pictures` | the nose and the eyes found in both pictures, the clean pictures the later steps use |
+| `hair_lines`, `picture_whiskers`, `whisker_joining`, `brow_hairs`, `dark_hairs`, `side_hairs` | the whiskers in a head picture found, removed and joined to whole hairs |
+| `animal_head`, `shape_fixes` | the made head measured, its small faults put right |
+| `head_pass`, `paint_join` | the chest and the head painted again from the front picture, the views joined |
+| `whiskers`, `grown_whiskers` | whiskers on the mesh, from the table or as the front picture showed them |
 | `pipeline` | the stages and each object's folder |
 | `registry` | the models' licences and file sums, checked before loading |
 | `device` | where the models run (an NVIDIA card, Apple's Metal, an Intel card or the processor) and each model's float type there; the one place that names a backend |
