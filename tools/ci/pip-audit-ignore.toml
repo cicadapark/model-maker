@@ -15,6 +15,9 @@
 # checkout holds such calls in modules never imported: its mesh tools, replaced by stand-ins, and its scripts);
 # model-maker serves nothing on a network.
 #
+# Read again on 27 December 2026: two advisories published since, below the first two. The 4 ids are what pip-audit
+# finds in python/requirements.lock and in the animal painter's own lock with nothing ignored.
+#
 # "Pinned by sha256" holds with the sums checked, as every run does by default. With --no-verify the files' sums are
 # not read, and the user vouches for them: what still holds then is that an unlisted file of those kinds is refused.
 
@@ -43,3 +46,29 @@ loads kornia.geometry.epipolar and its 43 scripted functions. It never runs on a
 anything else from outside. Fixed when the release moves to CUDA 13 or PyPI ships a CUDA 12 build with the fix.
 Recheck when kornia, timm, transformers, diffusers or BiRefNet's code changes."""
 review = "2027-02-25"
+
+[[ignore]]
+id = "CVE-2026-145808"
+aliases = ["GHSA-p9cj-vqc4-6qf6"]
+package = "transformers"
+version = "5.10.1; 5.22.2 in the animal painter's environment"
+why = """The web server `transformers serve` lets any client that reaches it load another model than the one it was
+started with (/load_model and /v1/audio/transcriptions). Fixed in transformers 5.25.0; raising it changes the library
+every model runs on, so that waits for a release measured with it. Not reachable: it needs that server running.
+model-maker never starts it and never imports transformers.cli, where all of it is; nothing else in the two locked
+environments, MV-Adapter's pinned checkout or BiRefNet's code does either, and importing transformers does not load it.
+It could not start: it needs fastapi and uvicorn, which are in none of our locks. Recheck when transformers is raised
+or one of those two packages enters a lock."""
+review = "2027-02-27"
+
+[[ignore]]
+id = "CVE-2026-137940"
+aliases = ["GHSA-rr9w-vmjp-9cg9"]
+package = "pillow"
+version = "13.0.0"
+why = """Dividing the lowest 32-bit integer by -1 in PIL.ImageMath (its integer divide and modulo) crashes the process;
+the number can come from a crafted TIFF. 13.0.0 is the newest release on PyPI, and the fix is announced for 13.1.0. Not
+reachable: it needs a program that calls ImageMath's divide or modulo. model-maker never imports ImageMath, and in the
+two locked environments, MV-Adapter's pinned checkout and BiRefNet's code no file outside Pillow's own ImageMath.py
+names it or its C module. Goes when 13.1.0 is out and in the locks."""
+review = "2027-02-27"
