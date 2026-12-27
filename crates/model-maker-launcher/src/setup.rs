@@ -22,6 +22,8 @@ pub struct Options {
     pub without_question_judge: bool,
     /// The animal painter and its own environment (.venv-animals) too.
     pub with_animals: bool,
+    /// The picture editor of `make --two-pictures` too; asked for only together with the animals.
+    pub with_two_pictures: bool,
     pub lock: Option<String>,
     pub models: Option<PathBuf>,
     pub sources: Option<PathBuf>,
@@ -610,13 +612,22 @@ fn models_command(place: &Place, target: &Target, options: &Options) -> Command 
     if options.without_question_judge {
         command.args(["--without", "question-judge"]);
     }
-    if options.with_animals {
-        command.args(["--with", "animals"]);
-    }
+    command.args(asked_parts(options));
     if let Some(token_file) = &options.hf_token_file {
         command.arg("--hf-token-file").arg(token_file);
     }
     command
+}
+
+/// The parts fetched only when asked for, as setup/fetch_models.py takes them (setup.sh's fetch_models).
+fn asked_parts(options: &Options) -> &'static [&'static str] {
+    if options.with_two_pictures {
+        &["--with", "animals", "two-pictures"]
+    } else if options.with_animals {
+        &["--with", "animals"]
+    } else {
+        &[]
+    }
 }
 
 /// Test modules run at once in the self-test (setup.sh's SELF_TEST_WORKERS). In one process, with nothing shown,
@@ -655,7 +666,7 @@ fn model_checks(
     place: &Place,
     target: &Target,
     card_needed: bool,
-    with_animals: bool,
+    options: &Options,
 ) -> Vec<(&'static str, Command, Option<usize>)> {
     let python = || {
         let mut command = Command::new(place.venv_python(target));
@@ -671,9 +682,7 @@ fn model_checks(
         .arg("--sources")
         .arg(&place.sources)
         .arg("--verify");
-    if with_animals {
-        verify.args(["--with", "animals"]);
-    }
+    verify.args(asked_parts(options));
     let mut smoke = python();
     smoke
         .arg(setup_script("smoke.py"))
@@ -717,9 +726,7 @@ fn self_test(
         println!("self-test: the Python tests FAILED (the whole log: .tools/self-test.log)");
     }
     if !options.skip_models {
-        for (what, mut command, last_lines) in
-            model_checks(place, target, card_needed, options.with_animals)
-        {
+        for (what, mut command, last_lines) in model_checks(place, target, card_needed, options) {
             match last_lines {
                 None => ran(&mut command, what)?,
                 Some(count) => {
@@ -1046,11 +1053,22 @@ mod tests {
         );
         let plain = words(&models_command(&place, windows, &Options::default()));
         assert!(!plain.iter().any(|w| w == "animals"), "{plain:?}");
-        let checks = model_checks(&place, windows, true, true);
+        let checks = model_checks(&place, windows, true, &asked);
         let verify = words(&checks[0].1);
         assert!(verify.ends_with(&["--verify".into(), "--with".into(), "animals".into()]));
-        let verify = words(&model_checks(&place, windows, true, false)[0].1);
+        let verify = words(&model_checks(&place, windows, true, &Options::default())[0].1);
         assert_eq!(verify.last().map(String::as_str), Some("--verify"));
+        // The picture editor with them, only when asked for.
+        assert!(!fetch.iter().any(|w| w == "two-pictures"), "{fetch:?}");
+        let both = Options {
+            with_two_pictures: true,
+            ..asked
+        };
+        let fetch = words(&models_command(&place, windows, &both));
+        assert!(
+            fetch.ends_with(&["--with".into(), "animals".into(), "two-pictures".into()]),
+            "{fetch:?}"
+        );
     }
 
     #[test]
@@ -1104,7 +1122,7 @@ mod tests {
             .unwrap();
         let place = Place::new(Path::new("/r"), None, None);
         let linux = platform::target(System::Linux, platform::Processor::X86_64).unwrap();
-        let mut ours: Vec<Vec<String>> = model_checks(&place, linux, true, false)
+        let mut ours: Vec<Vec<String>> = model_checks(&place, linux, true, &Options::default())
             .iter()
             .map(|(_, c, _)| {
                 c.get_args()

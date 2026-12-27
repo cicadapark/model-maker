@@ -213,3 +213,10 @@ kind = "ai"
 models = ["ernie-image-turbo", "birefnet", "triposg", "mv-adapter-ig2mv-sdxl", "sdxl-base-1.0", "sdxl-vae-fp16-fix"]
 version = "0.7.1"
 why = "a cow model-maker made, unpainted, from above and from behind: its head sits a little to one side, and 0.7.1's head check fails it"
+
+[[picture]]
+path = "two-pictures/before-after.webp"
+kind = "composite"
+models = ["ernie-image-turbo", "birefnet", "triposg", "mv-adapter-ig2mv-sdxl", "sdxl-base-1.0", "sdxl-vae-fp16-fix", "flux2-klein-4b"]
+version = "0.7.8 with two pictures, before a release"
+why = "eight animals model-maker made, before and after two pictures, our captions on them"

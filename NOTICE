@@ -44,6 +44,10 @@ shown. Each object's sidecar says which models made it.
     https://huggingface.co/baidu/ERNIE-Image-Turbo
     Its folder holds its text encoder, Ministral 3 3B (Mistral AI), and its image decoder, FLUX.2 [klein]
     4B's (Black Forest Labs), both under Apache-2.0. Its licence's text is kept with its download.
+  FLUX.2 [klein] 4B (Black Forest Labs)         Apache-2.0 (optional: two pictures; fetched only when asked for)
+    https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
+    Its folder holds its text encoder, Qwen3 4B (Qwen, Apache-2.0). Its licence's text is kept with its
+    download.
 
 Code written after other projects' designs
 ------------------------------------------

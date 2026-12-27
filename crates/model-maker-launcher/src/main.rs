@@ -79,6 +79,10 @@ enum Step {
         /// (.venv-animals, 8 GB); it needs the question judge, which chooses each animal's picture (docs/animals.md).
         #[arg(long, conflicts_with = "without_question_judge")]
         with_animals: bool,
+        /// What `make --two-pictures` needs too (off by default): the picture editor (a 16 GB download); implies
+        /// --with-animals, whose environment it runs in.
+        #[arg(long, conflicts_with = "without_question_judge")]
+        with_two_pictures: bool,
         /// For a PC without internet: the lock's wheels from this folder or http(s) address only, never the package
         /// index (`tools/ci/locks.py wheels` makes one). Without it, MODEL_MAKER_WHEELS is used when set.
         #[arg(long, value_name = "FOLDER_OR_URL")]
@@ -211,6 +215,7 @@ fn main() -> ExitCode {
             skip_tests,
             without_question_judge,
             with_animals,
+            with_two_pictures,
             wheels,
             install_cxx_runtime,
             ..
@@ -221,7 +226,8 @@ fn main() -> ExitCode {
                 skip_models,
                 skip_tests,
                 without_question_judge,
-                with_animals,
+                with_animals: with_animals || with_two_pictures,
+                with_two_pictures,
                 lock: place.lock,
                 models: place.models,
                 sources: place.sources,

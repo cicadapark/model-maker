@@ -36,18 +36,22 @@ class BadRequest(Exception):
     pass
 
 
-def checked_request(request):
-    """The request, or BadRequest saying what is wrong with it."""
+def painter_settings_are_right(settings):
+    if not isinstance(settings, dict) or set(settings) != SETTINGS_KEYS:
+        raise BadRequest("the settings are not the animal painter's")
+    if settings["pipeline"] != "ErnieImagePipeline" or settings["use_prompt_enhancer"]:
+        raise BadRequest("only the measured pipeline, without its prompt enhancer")
+
+
+def checked_request(request, settings_are_right=None, picture_keys=frozenset({"words", "seed", "file"})):
+    """The request, or BadRequest saying what is wrong with it. `settings_are_right`, `picture_keys`: the picture
+    editor's own."""
     if not isinstance(request, dict) or request.get("format") != FORMAT:
         raise BadRequest(f"not a format {FORMAT} request")
     for key in ("weights", "settings", "pictures"):
         if key not in request:
             raise BadRequest(f"no {key}")
-    settings = request["settings"]
-    if not isinstance(settings, dict) or set(settings) != SETTINGS_KEYS:
-        raise BadRequest("the settings are not the animal painter's")
-    if settings["pipeline"] != "ErnieImagePipeline" or settings["use_prompt_enhancer"]:
-        raise BadRequest("only the measured pipeline, without its prompt enhancer")
+    (settings_are_right or painter_settings_are_right)(request["settings"])
     if not isinstance(request["weights"], str) or not os.path.isabs(request["weights"]):
         raise BadRequest("the weights folder is not an absolute path")
     pictures = request["pictures"]
@@ -55,8 +59,8 @@ def checked_request(request):
         raise BadRequest("no pictures asked for")
     names = set()
     for picture in pictures:
-        if not isinstance(picture, dict) or set(picture) != {"words", "seed", "file"}:
-            raise BadRequest("a picture is not {words, seed, file}")
+        if not isinstance(picture, dict) or set(picture) != picture_keys:
+            raise BadRequest(f"a picture is not {{{', '.join(sorted(picture_keys))}}}")
         if not isinstance(picture["words"], str) or not picture["words"].strip():
             raise BadRequest("a picture has no words")
         if not isinstance(picture["seed"], int) or isinstance(picture["seed"], bool) or not 0 <= picture["seed"] < 2 ** 63:
@@ -152,7 +156,6 @@ def capped_on_windows(torch, windows=os.name == "nt"):
 def painted(request, out):
     import diffusers
     import torch
-    import transformers
 
     reserve_cap = capped_on_windows(torch)
     settings, weights = request["settings"], request["weights"]
@@ -172,19 +175,35 @@ def painted(request, out):
                          num_inference_steps=settings["steps"], guidance_scale=settings["guidance"],
                          generator=torch.Generator("cpu").manual_seed(picture["seed"]),
                          use_pe=False).images[0]
-        path = os.path.join(out, picture["file"])
-        written_whole(path, lambda part: image.save(part, format="PNG"))
-        made.append({"file": picture["file"], "seed": picture["seed"], "sha256": sha256_of(path),
-                     "seconds": round(time.time() - began, 2),
-                     "card_allocated_mb": round(torch.cuda.max_memory_allocated() / 2 ** 20),
-                     "card_reserved_mb": round(torch.cuda.max_memory_reserved() / 2 ** 20)})
-        print(json.dumps(made[-1]), flush=True)
+        made.append(kept_whole(image, picture, out, began))
     return {"format": FORMAT, "pictures": made, "encode_seconds": round(encode_seconds, 1),
-            "load_seconds": round(load_seconds, 1),
-            "resident_peak_mb": resident_peak_mb(), "pinned_peak_mb": pinned_peak_mb(torch),
+            "load_seconds": round(load_seconds, 1), **run_measures(), "reserve_cap_fraction": reserve_cap}
+
+
+def kept_whole(image, picture, out, began):
+    """A made picture written whole, and what the caller checks and records of it."""
+    import torch
+
+    path = os.path.join(out, picture["file"])
+    written_whole(path, lambda part: image.save(part, format="PNG"))
+    made = {"file": picture["file"], "seed": picture["seed"], "sha256": sha256_of(path),
+            "seconds": round(time.time() - began, 2),
+            "card_allocated_mb": round(torch.cuda.max_memory_allocated() / 2 ** 20),
+            "card_reserved_mb": round(torch.cuda.max_memory_reserved() / 2 ** 20)}
+    print(json.dumps(made), flush=True)
+    return made
+
+
+def run_measures():
+    """What the caller records of this process: its peaks of memory, its libraries, its card."""
+    import diffusers
+    import torch
+    import transformers
+
+    return {"resident_peak_mb": resident_peak_mb(), "pinned_peak_mb": pinned_peak_mb(torch),
             "versions": {"torch": torch.__version__, "diffusers": diffusers.__version__,
                          "transformers": transformers.__version__},
-            "card": torch.cuda.get_device_name(0), "reserve_cap_fraction": reserve_cap}
+            "card": torch.cuda.get_device_name(0)}
 
 
 PID_FILE = "child.pid"
@@ -229,30 +248,32 @@ def resident_peak_mb(windows=os.name == "nt"):
     return round(counters.PeakWorkingSetSize / 2 ** 20)
 
 
-def main(argv=None):
+def main(argv=None, who="animal painter", check=checked_request, make=None):
+    """The process: a request read and checked, its pictures made, the result written last. `who`, `check` and `make`
+    are the picture editor's own when it runs this way (picture_editor_child.py)."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--request", required=True)
     parser.add_argument("--out", required=True)
     args = parser.parse_args(argv)
     try:
         with open(args.request) as file:
-            request = checked_request(json.load(file))
+            request = check(json.load(file))
         if not os.path.isdir(args.out):
             raise BadRequest("the output folder is not there")
         if not os.path.isdir(request["weights"]):
             raise BadRequest("the weights folder is not there")
     except (OSError, ValueError, BadRequest) as error:
-        print(f"animal painter: bad request: {error}", file=sys.stderr, flush=True)
+        print(f"{who}: bad request: {error}", file=sys.stderr, flush=True)
         return BAD_REQUEST
     # Its own process number, for the caller's wait until the card is left: on Windows the environment's python.exe
     # is a redirector that starts this interpreter as its own child, so the process the caller started is not this.
     with open(os.path.join(args.out, PID_FILE), "w") as file:
         file.write(str(os.getpid()))
     try:
-        result = painted(request, args.out)
+        result = (make or painted)(request, args.out)
     except Exception as error:  # noqa: BLE001 - the caller reads the exit code and this line, never a traceback
         out_of_memory = type(error).__name__ == "OutOfMemoryError" or "out of memory" in str(error).lower()
-        print(f"animal painter: {'out of the card memory' if out_of_memory else 'failed'}: "
+        print(f"{who}: {'out of the card memory' if out_of_memory else 'failed'}: "
               f"{type(error).__name__}: {str(error).splitlines()[0][:300] if str(error) else ''}",
               file=sys.stderr, flush=True)
         return OUT_OF_MEMORY if out_of_memory else FAILED

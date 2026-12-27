@@ -99,7 +99,12 @@ def without_bytecode(folder):
 
     for root, dirs, _ in os.walk(folder):
         if "__pycache__" in dirs:
-            shutil.rmtree(os.path.join(root, "__pycache__"))
+            cached = os.path.join(root, "__pycache__")
+            try:
+                shutil.rmtree(cached)
+            except OSError as error:
+                raise RefusedFile(f"{cached}: Python's compiled copies of the model's code, which another program left "
+                                  f"here and model-maker cannot remove ({error.strerror}); remove the folder") from error
             dirs.remove("__pycache__")
 
 

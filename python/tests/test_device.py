@@ -567,7 +567,10 @@ class OnlyHere(unittest.TestCase):
     # each program's own allow-list, read from its syntax tree, so no import of any spelling gets past it.
     SEPARATE_PROGRAMS = {"animal_painter_child.py": {"argparse", "ctypes", "gc", "hashlib", "json", "os", "re",
                                                      "resource", "sys", "time", "torch", "diffusers",
-                                                     "transformers"}}
+                                                     "transformers"},
+                         # The picture editor's child runs in the same environment, on the animal painter's child.
+                         "picture_editor_child.py": {"os", "sys", "time", "torch", "diffusers", "PIL",
+                                                     "animal_painter_child"}}
 
     def test_a_separate_program_imports_only_its_allowed_modules(self):
         import ast

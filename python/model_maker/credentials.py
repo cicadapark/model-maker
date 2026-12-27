@@ -52,6 +52,9 @@ OBJECT_MODELS = ("flux1-schnell", "birefnet", "triposg", "mv-adapter-ig2mv-sdxl"
 # of a job whose record names another painter has it in that painter's place (painted_by).
 OBJECT_PAINTER = "flux1-schnell"
 ANIMAL_PAINTER = "ernie-image-turbo"
+# The picture editor, for a job made with a second picture (two_pictures.py): its work is in the picture the shape is
+# made from and in everything after it, so it is named beside the picture painter.
+PICTURE_EDITOR = "flux2-klein-4b"
 # The picture painters a job may name (painter_of): nothing else is ever written into a picture's credentials.
 PAINTERS = (OBJECT_PAINTER, ANIMAL_PAINTER)
 # The report's pictures, by the start of their names (the longest start that fits): the picture and the tries, its
@@ -484,9 +487,17 @@ def read(path=None, data=None, mime_type=None):
                    issuer=(active.get("signature_info") or {}).get("issuer"), manifest=active)
 
 
-def painted_by(model_ids, painter=OBJECT_PAINTER):
-    """The model ids with the object painter's in `painter`'s place (an animal's pictures: the animal painter's)."""
-    return tuple(painter if model_id == OBJECT_PAINTER else model_id for model_id in model_ids)
+def painted_by(model_ids, painter=OBJECT_PAINTER, edited=False):
+    """The model ids with the object painter's in `painter`'s place (an animal's pictures: the animal painter's), and
+    with the picture editor after it when its work is in them (`edited`)."""
+    painters = (painter, PICTURE_EDITOR) if edited else (painter,)
+    return tuple(name for model_id in model_ids for name in (painters if model_id == OBJECT_PAINTER else (model_id,)))
+
+
+def is_edited(record):
+    """Whether the picture editor's work is in a job's picture (its record says that a second picture was used)."""
+    second = record.get("two_pictures") if isinstance(record, dict) else None
+    return isinstance(second, dict) and second.get("used") is True
 
 
 def painter_of(record):
@@ -501,18 +512,23 @@ def painter_of(record):
     return named
 
 
-def report_picture_kind(name, painter=OBJECT_PAINTER):
+def report_picture_kind(name, painter=OBJECT_PAINTER, edited=False):
     """(digital source type, model ids) of a report picture, by its file name."""
     starts = sorted((start for start in REPORT_KINDS if name.startswith(start)), key=len, reverse=True)
     source_type, model_ids = REPORT_KINDS[starts[0]] if starts else REPORT_OTHER
-    return source_type, painted_by(model_ids, painter)
+    return source_type, painted_by(model_ids, painter, edited and not name.startswith("try-"))
 
 
-def job_picture_kind(relative, painter=OBJECT_PAINTER):
+def job_picture_kind(relative, painter=OBJECT_PAINTER, edited=False):
     """(digital source type, model ids) of a picture in a job's folder by its path under it; None for a file that is
-    not one of the pictures model-maker writes there."""
+    not one of the pictures model-maker writes there. `edited`: the job was made with a second picture; its tries
+    (pictures/) are still the painter's alone, and what that step made (two-pictures/) is always the editor's too."""
     kind = _job_picture_kind(relative)
-    return None if kind is None else (kind[0], painted_by(kind[1], painter))
+    if kind is None:
+        return None
+    folder, _, name = relative.replace(os.sep, "/").partition("/")
+    editors = folder == "two-pictures" or (edited and folder != "pictures" and not name.startswith("try-"))
+    return kind[0], painted_by(kind[1], painter, editors)
 
 
 def _job_picture_kind(relative):
@@ -521,6 +537,8 @@ def _job_picture_kind(relative):
         return None
     if folder == "pictures":
         return (TRAINED, CUT_OUT_MODELS) if name.endswith("-mask.png") else (TRAINED, PICTURE_MODELS)
+    if folder == "two-pictures":
+        return (TRAINED, CUT_OUT_MODELS)
     if folder == "" and name in ("picture.png", "mask.png"):
         return (TRAINED, PICTURE_MODELS) if name == "picture.png" else (TRAINED, CUT_OUT_MODELS)
     if folder == "views":
@@ -538,19 +556,20 @@ def job_pictures(job_folder):
     (its job.json names its painter) with the animal painter in the object painter's place. A folder with no job.json
     is an object's; a job.json that cannot be read, or that names a painter model-maker does not have, is refused
     (ValueError), never signed as the object painter's."""
-    painter = OBJECT_PAINTER
+    painter, edited = OBJECT_PAINTER, False
     record = os.path.join(job_folder, "job.json")
     if os.path.exists(record):
         try:
             with open(record) as file:
-                painter = painter_of(json.load(file))
+                kept = json.load(file)
+            painter, edited = painter_of(kept), is_edited(kept)
         except OSError as error:
             raise ValueError(f"{record}: cannot be read ({error.strerror}); its pictures are not signed") from error
     found = {}
     for root, _, names in os.walk(job_folder):
         for name in names:
             path = os.path.join(root, name)
-            kind = job_picture_kind(os.path.relpath(path, job_folder), painter)
+            kind = job_picture_kind(os.path.relpath(path, job_folder), painter, edited)
             if kind is not None:
                 found[path] = kind
     return found

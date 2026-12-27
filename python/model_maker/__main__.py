@@ -36,7 +36,7 @@ os.environ["TRANSFORMERS_OFFLINE"] = "1"
 # No bytecode cached beside the models' own code: their folders hold only what the registry lists (registry.py).
 sys.dont_write_bytecode = True
 
-from . import facts, pipeline, words  # noqa: E402
+from . import facts, pipeline, two_pictures, words  # noqa: E402
 
 
 def yes_no(text):
@@ -96,6 +96,9 @@ def common(parser):
                              "sexual content, a real person or a brand, before its shape is made (docs/objects.md)")
     parser.add_argument("--no-whiskers", action="store_true",
                         help="leave out the whiskers model-maker adds to a cat, cheetah, cougar, jaguar, fox or dog")
+    parser.add_argument("--two-pictures", action="store_true",
+                        help="a four-legged animal: paint it from the front too and use both pictures, for its face, "
+                             "its chest and its whiskers (./setup.sh --with-two-pictures first; docs/animals.md)")
     parser.add_argument("--as-typed", action="store_true",
                         help="make each line as typed: no correction of a line that names nothing model-maker knows "
                              "(by default 'a sowrd' is made as 'a sword', and the run says so)")
@@ -145,7 +148,8 @@ def settings_of(args):
                              safety_question=args.safety_question,
                              triangles=getattr(args, "triangles", None) or pipeline.DEFAULT_TRIANGLES,
                              triangles_kept=getattr(args, "triangles", None) is not None,
-                             whiskers=not getattr(args, "no_whiskers", False))
+                             whiskers=not getattr(args, "no_whiskers", False),
+                             two_pictures=getattr(args, "two_pictures", False))
 
 
 # Where a make's time goes: MODEL_MAKER_TIMES=1 puts the time since the command started before each line, so
@@ -203,7 +207,8 @@ def made(prompt, out, size, stands, symmetric, settings, stages, kept=None, type
         ledger.refused(subject.prompt, out, subject.not_yet)
         return 2, None
     folder = pipeline.job_folder(out, prompt, size, stands, symmetric, getattr(settings, "attempt", 0),
-                                 settings.triangles if getattr(settings, "triangles_kept", False) else None)
+                                 settings.triangles if getattr(settings, "triangles_kept", False) else None,
+                                 two_pictures=getattr(settings, "two_pictures", False) and two_pictures.is_for(subject))
     try:
         job = pipeline.Job(folder, prompt, size, stands, symmetric, settings=settings, typed=typed)
     finally:
@@ -239,7 +244,9 @@ def batch(args):
     try:
         for typed in prompts_in(args.prompts):
             prompt = line_to_make(typed, args.as_typed)
-            folder = pipeline.job_folder(args.out, prompt, args.size, attempt=settings.attempt)
+            folder = pipeline.job_folder(args.out, prompt, args.size, attempt=settings.attempt,
+                                         two_pictures=settings.two_pictures
+                                         and two_pictures.is_for(words.subject_of(prompt)))
             if folder in jobs:
                 # The same prompt twice is one job, counted once (two Jobs on one folder would overwrite each other).
                 print(f"{prompt}: asked again; made once ({folder})")

@@ -503,7 +503,7 @@ def main():
                         help="leave out these optional parts (registry `optional`; question-judge)")
     parser.add_argument("--with", dest="with_", nargs="*", default=[],
                         help="also fetch these parts that are fetched only when asked for (registry `on_request`; "
-                             "animals)")
+                             "animals, two-pictures)")
     options = parser.parse_args()
     options.models, options.sources = os.path.abspath(options.models), os.path.abspath(options.sources)
 

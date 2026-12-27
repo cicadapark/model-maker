@@ -17,6 +17,8 @@
 #   --with-animals              animals too (off by default): the animal painter (a 23 GB download) and its own
 #                               Python environment (.venv-animals, 8 GB, from python/animal-painter.lock); implies the
 #                               question judge, which chooses an animal's picture (docs/animals.md)
+#   --with-two-pictures         what `make --two-pictures` needs too (off by default): the picture editor (a 16 GB
+#                               download); implies --with-animals, whose environment it runs in
 #
 # What it installs, all under this folder (delete the folder and it is gone):
 #   .tools/uv, .tools/python    uv (a pinned release, its sha256 checked) and the CPython 3.11 it installs
@@ -79,6 +81,7 @@ skip_models=0
 skip_tests=0
 question_judge=1
 animals=0
+two_pictures=0
 token_file=""
 
 row() { rows+=("$1|$2|$3"); }
@@ -242,6 +245,14 @@ check_animals() {
     fi
 }
 
+check_two_pictures() {
+    if [ -x "$here/.venv-animals/bin/python" ] && [ -f "$here/models/flux2-klein-4b/model_index.json" ]; then
+        row "two pictures" "the picture editor" "ok (make --two-pictures)"
+    else
+        row "two pictures" "not set up" "optional: ./setup.sh --with-two-pictures (animals, and a 16 GB download more)"
+    fi
+}
+
 check_tesseract() {
     local version major languages
     if ! command -v tesseract >/dev/null 2>&1; then
@@ -306,6 +317,7 @@ checked() {
     check_tesseract
     check_question_judge
     check_animals
+    check_two_pictures
     print_table
 }
 
@@ -486,6 +498,7 @@ fetch_models() {
     [ "$yes" -eq 1 ] && args+=(--yes)
     [ "$question_judge" -eq 0 ] && args+=(--without question-judge)
     [ "$animals" -eq 1 ] && args+=(--with animals)
+    [ "$two_pictures" -eq 1 ] && args+=(two-pictures)      # after "--with animals": it implies them
     [ -n "$token_file" ] && args+=(--hf-token-file "$token_file")
     "$venv/bin/python" -I setup/fetch_models.py --models "$here/models" --sources "$here/sources" "${args[@]}"
 }
@@ -512,6 +525,7 @@ self_test() {
         # Every model file present and its sum the registry's, every stage's code importing, the card seen.
         local verify=(--verify)
         [ "$animals" -eq 1 ] && verify+=(--with animals)
+        [ "$two_pictures" -eq 1 ] && verify+=(two-pictures)      # after "--with animals": it implies them
         "$venv/bin/python" -I setup/fetch_models.py --models "$here/models" --sources "$here/sources" "${verify[@]}" | tail -n 2
         "$venv/bin/python" -I setup/smoke.py "$here/models" "$here/sources"
         "$venv/bin/python" -I -c 'import torch; assert torch.cuda.is_available(), "PyTorch sees no card"; p = torch.cuda.get_device_properties(0); print(f"PyTorch {torch.__version__} sees {p.name}, {p.total_memory / 2**30:.0f} GB")'
@@ -578,7 +592,8 @@ while [ $# -gt 0 ]; do
         --with-question-judge) question_judge=1 ;;
         --without-question-judge) question_judge=0 ;;
         --with-animals) animals=1 ;;
-        -h | --help) sed -n '2,38p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --with-two-pictures) animals=1; two_pictures=1 ;;
+        -h | --help) sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "setup: unknown option $1 (see ./setup.sh --help)" >&2; exit 2 ;;
     esac
     shift

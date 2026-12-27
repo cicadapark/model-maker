@@ -120,6 +120,80 @@ Two limits. Only these six names get whiskers. A breed or kind that model-maker 
 cat, a siamese cat, an arctic fox, a bulldog), a kitten, a puppy, a puma, a lion, a tiger, a leopard or a wolf gets
 none. An animal whose skeleton cannot be fitted (the report's skeleton section says why) gets none.
 
+## Two pictures (`--two-pictures`)
+
+A side view shows one eye and little of the face, so the painter has to guess the front of the head and the chest.
+`model-maker make "a fox" --two-pictures` (or `batch --two-pictures`) also paints the same animal from the front and
+uses both pictures. It is off by default, and without it an animal is made exactly as before. Set it up once with
+`./setup.sh --with-two-pictures` ([setup](setup.md#two-pictures-of-an-animal-optional-off-by-default)).
+
+What happens, after the side picture is chosen as always:
+
+1. The picture editor, FLUX.2 [klein] 4B, paints the animal in the side picture again, seen from the front.
+2. The nose and the eyes are found in both pictures, by likeness to four example heads that model-maker made. This uses
+   DINOv2, the picture encoder the shape model already has.
+3. For a cat, cheetah, cougar, jaguar, fox or dog, the editor also paints each head several times without whiskers.
+   Thin lines on and beside the muzzle that fade in those pictures are taken for whiskers. Their places, lengths and
+   curves are kept, and each line is filled with the fur beside it. Then the same places are looked at again for what
+   is left.
+4. The shape is made from the clean side picture. Stumps on the snout are taken off and an eye flap is laid flat.
+   An animal without whiskers in our table gets its nostrils closed in the shape; the front picture's paint shows them.
+   A pig, a boar and the like keep their snout as it is.
+5. The body is painted as always. Then the chest is painted from the front picture, and the head twice, close up. The
+   views are joined so that each place of the head takes its paint from one view. On an animal with whiskers the side
+   view's own eyes are painted over with fur, so that only the front view's eyes are seen. On every
+   other animal the side view's eyes stay. That suits a cow or a pig, whose eyes are at the sides of the head; a lion,
+   a wolf or a kitten, which our table does not name, can still show a second eye.
+6. The whiskers kept in step 3 are grown on the finished mesh, as the part `whiskers` of the `.glb`. If too few were
+   found on a side, the table above gives their number and places. `--triangles` and `--no-whiskers` work as always.
+
+The step's pictures are in the job's folder, under `two-pictures/`; the side picture as it was painted stays in
+`pictures/`. An animal made with `--two-pictures` has its own job folder, so one made without it is not replaced.
+
+If the picture editor cannot run (it is not set up, one of its files is damaged, the card is too full), the animal is
+not made and the run says what to do. The same command then tries again. Any other failure costs only the front
+picture: when no head is found in the pictures, for example, the animal is made from its side picture alone, and when a
+later step cannot find the head on the shape, that step is left out. The run and the job record say why, and the rest of
+a batch goes on. Objects, and animals without four legs, are made as always and keep the job folder they have without
+the option.
+
+**Time.** The editor needs about 16 s a picture on the 16 GB card: one picture for a cow, 9 for a cat
+and 11 for a fox or a dog. Finding and removing the whiskers takes about 4 minutes on the processor. The
+chest and the head are three more paintings on the card.
+
+**What still goes wrong.**
+
+- Lumps at the mouth, on 3 of the 7 animals we looked at for them.
+- A fox can keep a few painted whiskers beside the grown ones.
+- A patch of another colour can show where two views meet.
+- The paint round a pig's eyes is smeared or has dark spots beside the pupil: we saw it on all of our last nine pigs.
+  Make a pig without the option too, and keep the better one.
+- Ears can look ragged inside; one of two zebras came out with torn ears.
+- The steps were tried on cats, big cats, foxes, dogs, cows, goats, sheep, pigs and zebras. Other four-legged names
+  run too, without that promise.
+
+**Measured** on 27 Dec 2026, on eight animals never seen before, made once each at their first seed: three cats, a
+cheetah, a jaguar, a dog, a cow and a goat. Each was also made the usual way.
+
+| | Two pictures | The usual way |
+|---|---|---|
+| The better model, to a blind AI judge | 6 of 8 | 2 of 8 (the dog and the cheetah) |
+| With a serious fault | 3 of 8, each a second eye on one side | 5 of 8 |
+
+Seven of the eight were made in the run. The goat stopped on a leftover cache file in our own test container; it was
+made when run again, and it is counted above. On all 6 animals with whiskers they sit on the skin, with at most 0.005
+head widths between a root and the skin. The dog also had three long ones a side that its picture does not show. The
+bar, set before the run, was all 8 made, whiskers right on all 6, and at least 7 of 8 on every other point. Only the
+whiskers and the tool's own checks met it.
+
+Four things changed after that test: the side view's second eye is painted over, a fox's upper whiskers are found, the
+tips of a dog's neck ruff no longer count as whiskers, and the top of the muzzle takes its paint from closer up. All
+four are only for animals with whiskers, and were tried on animals we had already seen, not measured on new ones. So on
+those animals a second eye should be gone, but we have not measured that. On an animal with whiskers the side view's eye
+is painted over without a check that the front view shows one there; we have not seen one lose an eye, but it could.
+Two more things changed for animals without whiskers: a pig keeps its snout, and the side view's eyes stay. There too
+we do not check that the side view shows an eye, so one could be lost.
+
 ## The capability set
 
 These 20 prompts are how the version is judged. **They were fixed before any work on the animal version began**:
