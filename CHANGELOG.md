@@ -4,7 +4,7 @@ Each version's full note is on its release page (github.com/cicadapark/model-mak
 each are in [`docs/results.md`](docs/results.md), [`docs/objects.md`](docs/objects.md) and
 [`docs/history/`](docs/history/README.md).
 
-## Unreleased
+## 0.8.1
 
 - **A dog's whiskers with `--two-pictures`.** Fewer and finer: short lines are left out, and the rest lie further
   back along the muzzle.
