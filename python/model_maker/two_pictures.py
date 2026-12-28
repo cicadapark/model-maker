@@ -96,6 +96,12 @@ def as_painted(job):
         return opened.convert("RGB")
 
 
+def mask_as_painted(job):
+    """The cut-out of the side picture as it was painted."""
+    with Image.open(job.path("pictures", f"{job['picture']['seed']}-mask.png")) as opened:
+        return np.asarray(opened.convert("L")) > 127
+
+
 def _saved(job, name, picture):
     """A picture of this step written with its content credentials."""
     os.makedirs(job.path(FOLDER), exist_ok=True)

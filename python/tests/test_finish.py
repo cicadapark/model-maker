@@ -1,3 +1,4 @@
+import contextlib
 import json
 import os
 import shutil
@@ -7,7 +8,7 @@ import unittest
 import numpy as np
 from PIL import Image
 
-from model_maker import bake, glb, mesh_tools as M, object_checks as O, pipeline, render, simplify
+from model_maker import bake, glb, mesh_tools as M, object_checks as O, pipeline, render, simplify, two_pictures
 
 from . import shapes, stand_ins
 
@@ -344,7 +345,8 @@ class Finish(unittest.TestCase):
         # The ledger beside the job, not the repository's metrics/.
         ledger_folder = os.path.join(os.path.dirname(job.folder), "ledger")
         with mock.patch.object(lettering, "reader", return_value=reader), \
-                mock.patch.object(lettering, "every_reading", return_value=list(readings)), \
+                (mock.patch.object(lettering, "every_reading", return_value=list(readings))
+                 if readings is not None else contextlib.nullcontext()), \
                 mock.patch.dict(os.environ, {"MODEL_MAKER_LEDGER": ledger_folder}):
             pipeline.finish_stage([job], pipeline.Settings(texture=256, verify=False), report=lambda _: None)
         with open(job.path(f"{job['slug']}.provenance.json")) as file:
@@ -370,6 +372,31 @@ class Finish(unittest.TestCase):
             self.assertEqual(job.record["lettering"]["read_at"], "finish")
         finally:
             shutil.rmtree(folder)
+
+    def test_an_animal_from_two_pictures_is_read_in_the_picture_it_was_chosen_by(self):
+        # The clean picture took its place, and the wrinkles of a good pig were read as letters there.
+        from unittest import mock
+
+        from model_maker import lettering
+
+        for painted, passes in ((90, True), (30, False)):       # letters are "read" in all but the first
+            folder = tempfile.mkdtemp()
+            try:
+                job = self.anvil_with_its_try(folder)
+                job.record["two_pictures"] = {"used": True}
+                for name in ("pictures/7.png", "two-pictures/front.png"):
+                    os.makedirs(os.path.dirname(job.path(name)), exist_ok=True)
+                    Image.new("RGB", (512, 512), (painted,) * 3).save(job.path(name))
+                shutil.copyfile(job.path("mask.png"), job.path("pictures", "7-mask.png"))
+                word = lettering.Word("EANITIES", 90.0, 200.0, 200.0, 60.0, 12.0, "as painted")
+                with mock.patch.object(lettering, "every_reading", side_effect=lambda rgb, mask:
+                                       [word] if rgb.mean() != 90 else []):
+                    provenance = self.finished_with(job, lettering.Reader(True, "5.5.0", ""), None)
+                said = {c["name"]: c for c in provenance["checks"]["picture"]}
+                self.assertIs(said[lettering.NAME]["passed"], passes)
+                self.assertEqual(provenance["seeds"]["front_picture"], two_pictures.FRONT_SEED)
+            finally:
+                shutil.rmtree(folder)
 
     def test_without_a_reader_a_refinish_keeps_the_reading_made_when_the_try_was_chosen(self):
         from model_maker import lettering, picture_checks

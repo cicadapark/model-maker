@@ -8,6 +8,13 @@ each are in [`docs/results.md`](docs/results.md), [`docs/objects.md`](docs/objec
 
 - **A dog's whiskers with `--two-pictures`.** Fewer and finer: short lines are left out, and the rest lie further
   back along the muzzle.
+- **Clean eyes for a pig, a goat, a sheep, a horse or a donkey with `--two-pictures`.** An animal without whiskers gets
+  the eyes of its own side picture, on each side of its head where the painted eye is clearly seen. The painted ones
+  were often ragged, with black drops beside them. A black and white cow keeps its paint
+  ([what we measured](docs/animals.md#two-pictures---two-pictures)).
+- **Fewer good animals refused for letters they don't have, with `--two-pictures`.** The wrinkles of a pig could be read
+  as letters in the cleaned picture. Letters are now looked for in the picture as it was painted.
+- An animal made from two pictures names the front picture's seed in its sidecar (`seeds.front_picture`).
 
 ## 0.8.0
 
