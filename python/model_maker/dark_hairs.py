@@ -17,6 +17,8 @@ HALF_LENGTH, BESIDE = 7, 5
 MOST_A_SIDE = 12
 # Fewer than this on the better side are not used.
 LEAST_A_SIDE = 3
+# A dog's line shorter than this share of its longest one is left out: fur, a small hair or a piece of another whisker.
+SHORT_OF_LONGEST = 0.5
 
 
 class _Face:
@@ -227,6 +229,13 @@ def _clear_of_each_other(face, hairs):
     return kept
 
 
+def _without_short_lines(hairs):
+    """A dog's whiskers without the short lines; the longest LEAST_A_SIDE always stay."""
+    hairs = sorted(hairs, key=lambda h: -size_of(h["places"]))
+    return [h for i, h in enumerate(hairs)
+            if i < LEAST_A_SIDE or size_of(h["places"]) >= SHORT_OF_LONGEST * size_of(hairs[0]["places"])]
+
+
 def _taken_off(clean, hairs, side):
     """Every hair found taken off the clean picture: the fur's middle colour, with the grain of the fur beside it."""
     drawn = Image.new("L", (side, side))
@@ -265,7 +274,8 @@ def found_and_removed(picture, clean, nose, width, light_too, long_too=True):
         return sum(size_of(h["places"]) * h["strength"] for h in single if h["side"] == side and not h.get("led"))
 
     better = max((-1, 1), key=seen_on)
-    used = sorted([h for h in single if h["side"] == better],
+    of_better = [h for h in single if h["side"] == better]
+    used = sorted(of_better if long_too else _without_short_lines(of_better),
                   key=lambda h: -h["strength"] * len(h["places"]))[:MOST_A_SIDE]
     whiskers = []
     for side in (better, -better):

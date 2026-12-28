@@ -18,6 +18,10 @@ LEAST_A_SIDE = 3
 TABLE_LONGER, TABLE_SHORTEST, TABLE_LONGEST_SHARE = 1.6, 0.16, 0.5
 # A dog's or a fox's whiskers, and those a picture hardly shows, are this much thinner; the chin's and the brow's too.
 THIN, CHIN_THIN, BROW_THIN = 0.6, 0.6, 0.75
+# A dog's are finer still.
+DOG_THIN = 0.35
+# A dog's lie back along the muzzle this many degrees more, to keep them from pointing ahead of the nose.
+DOG_BACK_DEG = 25
 CHIN_SHORTER = 0.75
 # The most a whisker bends over its length, in radians; a thin one was followed less surely.
 MOST_BEND, THIN_BEND = 1.2, 0.6
@@ -30,6 +34,12 @@ LONG_HALF_WIDTH = 0.29
 CURVE_POINTS = 8
 TRIES, TURN_DEG = 8, 9.0
 TRIANGLES_A_STRAND = CURVE_POINTS * whiskers.SIDES * 2 + 2 * whiskers.SIDES
+
+
+def _thinner(subject, thin):
+    if subject.noun == "dog":
+        return DOG_THIN
+    return THIN if thin else 1
 
 
 def _values(whisker, nose, width, thin):
@@ -143,12 +153,12 @@ def _root_in_front(head, marks, whisker, side, reach):
     return None
 
 
-def _strand(body, marks, whisker, side, place, normal, radius):
+def _strand(body, marks, whisker, side, place, normal, radius, more_back=0):
     """One whisker's path, clear of the fur: turned forward and outward until it is, in the end also shorter. Returns
     (path, tries), or None."""
     brow = whisker["place"] == "brow"
     size = whisker["length"] * (CHIN_SHORTER if whisker["place"] == "chin" else 1) * marks["head_width"]
-    back = np.radians(5 if brow else np.clip(12 + 110 * (whisker["x"] - 0.08), 10, 32))
+    back = np.radians(5 if brow else np.clip(12 + 110 * (whisker["x"] - 0.08), 10, 32) + more_back)
     along = np.linspace(0, 1, CURVE_POINTS)
     angle = whisker["start"] + whisker["bend"] * along
     seen = np.stack([np.cos(angle), np.sin(angle)], 1)
@@ -171,7 +181,7 @@ def _from_picture(subject, corners, triangles, joints, kept):
     if "why" in marks:
         return {"part": None, "record": {"part": None, "kind": subject.noun, "why": marks["why"]}}
     colour = whiskers.BLACK if kept["thin"] else whiskers.kind_of(subject)[3]
-    usual_radius = whiskers.RADIUS_SHARE * (THIN if kept["thin"] else 1) * marks["height"]
+    usual_radius = whiskers.RADIUS_SHARE * _thinner(subject, kept["thin"]) * marks["height"]
     head = body.abc[marks["head_triangles"]]
     head_corners = body.corners[np.unique(body.triangles[marks["head_triangles"]])] - marks["nose"]
     seen = _in_model_widths(kept["whiskers"], kept["shown_width"], head_corners, marks)
@@ -189,7 +199,7 @@ def _from_picture(subject, corners, triangles, joints, kept):
         if root is None:
             no_root += 1
             continue
-        made = _strand(body, marks, whisker, side, *root, radius)
+        made = _strand(body, marks, whisker, side, *root, radius, DOG_BACK_DEG if subject.noun == "dog" else 0)
         if made is None:
             not_clear += 1
             continue
@@ -222,6 +232,6 @@ def grown(subject, corners, triangles, joints, kept):
     longest = float(np.clip(TABLE_LONGER * shown, TABLE_SHORTEST,
                             TABLE_LONGEST_SHARE * whiskers.kind_of(subject)[2]))
     made = whiskers.whiskers(subject, corners, triangles, joints, longest=longest,
-                             radius_share=THIN * whiskers.RADIUS_SHARE)
+                             radius_share=_thinner(subject, True) * whiskers.RADIUS_SHARE)
     made["record"]["from"] = "the table: the front picture shows too few"
     return made
