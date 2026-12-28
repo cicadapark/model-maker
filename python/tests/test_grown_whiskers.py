@@ -79,12 +79,23 @@ class Grown(unittest.TestCase):
         kinds, radius = copy.deepcopy(whiskers.KINDS), whiskers.RADIUS_SHARE
         first = self.grown("cat", remembered())
         dog = self.grown("dog", remembered(thin=True))
+        fox = self.grown("fox", remembered(thin=True))
         self.grown("fox", remembered(a_side=1))
         again = self.grown("cat", remembered())
         self.assertEqual(dog["part"]["colour"], whiskers.BLACK)
-        self.assertAlmostEqual(dog["record"]["root_radius_m"], 0.6 * first["record"]["root_radius_m"], places=5)
+        usual = first["record"]["root_radius_m"]
+        self.assertAlmostEqual(fox["record"]["root_radius_m"], 0.6 * usual, places=5)
+        self.assertAlmostEqual(dog["record"]["root_radius_m"], 0.35 * usual, places=5)
         self.assertTrue((first["part"]["corners"] == again["part"]["corners"]).all())
         self.assertEqual((whiskers.KINDS, whiskers.RADIUS_SHARE), (kinds, radius))
+
+    def test_a_dog_s_lie_further_back_along_the_muzzle(self):
+        # The made-up animal looks along +x.
+        def furthest_ahead(noun):
+            made = self.grown(noun, remembered(thin=True))
+            return max(np.asarray(s["path"])[-1][0] - np.asarray(s["path"])[0][0] for s in made["strands"])
+
+        self.assertLess(furthest_ahead("dog"), furthest_ahead("fox"))
 
     def test_brow_hairs_of_the_clear_side_serve_both(self):
         kept = remembered(brow=2)

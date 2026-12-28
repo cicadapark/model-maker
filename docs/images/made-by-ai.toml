@@ -220,3 +220,10 @@ kind = "composite"
 models = ["ernie-image-turbo", "birefnet", "triposg", "mv-adapter-ig2mv-sdxl", "sdxl-base-1.0", "sdxl-vae-fp16-fix", "flux2-klein-4b"]
 version = "0.7.8 with two pictures, before a release"
 why = "eight animals model-maker made, before and after two pictures, our captions on them"
+
+[[picture]]
+path = "two-pictures/dog-whiskers.webp"
+kind = "composite"
+models = ["ernie-image-turbo", "birefnet", "triposg", "mv-adapter-ig2mv-sdxl", "sdxl-base-1.0", "sdxl-vae-fp16-fix", "flux2-klein-4b"]
+version = "0.8.0, and the change after it"
+why = "one dog model-maker made, its whiskers before and after a change, our captions on them"

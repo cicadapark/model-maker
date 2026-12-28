@@ -112,6 +112,18 @@ class DarkHairs(unittest.TestCase):
         self.assertLess(longest_reach(long_too=False), 760)
         self.assertGreater(longest_reach(long_too=True), 900)
 
+    def test_a_dog_s_short_lines_are_left_out_but_the_longest_three_stay(self):
+        def hair(length):
+            return {"places": np.linspace((0, 0), (length, 0), 20)}
+
+        def left(*lengths):
+            return [round(float(dark_hairs.size_of(h["places"]))) for h in
+                    dark_hairs._without_short_lines([hair(n) for n in lengths])]
+
+        self.assertEqual(left(40, 100, 60, 49, 90, 51), [100, 90, 60, 51])
+        self.assertEqual(left(20, 100, 30, 10), [100, 30, 20])
+        self.assertEqual(left(), [])
+
     def test_of_two_that_cross_the_clearer_stays_and_none_rises_from_below_the_nose(self):
         def hair(start, end, strength):
             return {"side": 1, "strength": strength, "places": np.linspace(start, end, 20)}

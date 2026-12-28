@@ -135,7 +135,8 @@ What happens, after the side picture is chosen as always:
 3. For a cat, cheetah, cougar, jaguar, fox or dog, the editor also paints each head several times without whiskers.
    Thin lines on and beside the muzzle that fade in those pictures are taken for whiskers. Their places, lengths and
    curves are kept, and each line is filled with the fur beside it. Then the same places are looked at again for what
-   is left.
+   is left. On a dog, a line shorter than half of the longest one is left out (the longest three stay), and the
+   whiskers are grown finer and lie further back than the other kinds'.
 4. The shape is made from the clean side picture. Stumps on the snout are taken off and an eye flap is laid flat.
    An animal without whiskers in our table gets its nostrils closed in the shape; the front picture's paint shows them.
    A pig, a boar and the like keep their snout as it is.
@@ -191,6 +192,8 @@ tips of a dog's neck ruff no longer count as whiskers, and the top of the muzzle
 four are only for animals with whiskers, and were tried on animals we had already seen, not measured on new ones. So on
 those animals a second eye should be gone, but we have not measured that. On an animal with whiskers the side view's eye
 is painted over without a check that the front view shows one there; we have not seen one lose an eye, but it could.
+A fifth change came after 0.8.0: one dog got 8 thick whiskers a side, five of them from short lines. On the five
+dogs we looked at it now gets 3 to 5 fine ones; 3 of the 19 lines used still have no clear whisker in the picture.
 Two more things changed for animals without whiskers: a pig keeps its snout, and the side view's eyes stay. There too
 we do not check that the side view shows an eye, so one could be lost.
 
