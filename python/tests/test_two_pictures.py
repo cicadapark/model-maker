@@ -281,6 +281,20 @@ class ALaterStepFails(unittest.TestCase):
         self.assertNotIn("chosen", out)
         self.assertEqual(self.job.record["paint"]["joined"], {"why": "ValueError: no points"})
 
+    def test_only_an_animal_without_whiskers_gets_its_picture_s_eyes(self):
+        for kind, asked in (("cat", 0), (None, 1)):
+            with mock.patch("model_maker.paint_join.joined", return_value=("joined", {})), \
+                    mock.patch("model_maker.whiskers.kind_of", return_value=kind), \
+                    mock.patch.object(pipeline, "eyes_from_the_picture", return_value="eyes") as eyes:
+                out = pipeline.joined_on_the_head(self.job, {}, self.shape, None, self.said.append)
+            self.assertEqual((eyes.call_count, out), (asked, "eyes" if asked else "joined"))
+
+    def test_eyes_that_cannot_be_laid_on_leave_the_painted_ones(self):
+        paint = {"cloud_points": np.zeros((2, 3))}
+        with mock.patch.object(two_pictures, "references", side_effect=OSError("no picture")):
+            self.assertIs(pipeline.eyes_from_the_picture(self.job, paint, self.shape, self.said.append), paint)
+        self.assertEqual(self.job.record["paint"]["eyes"], {"why": "OSError: no picture"})
+
 
 class TheOption(unittest.TestCase):
     def setUp(self):

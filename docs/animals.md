@@ -143,7 +143,10 @@ What happens, after the side picture is chosen as always:
 5. The body is painted as always. Then the chest is painted from the front picture, and the head twice, close up. The
    views are joined so that each place of the head takes its paint from one view. On an animal with whiskers the side
    view's own eyes are painted over with fur, so that only the front view's eyes are seen. On every
-   other animal the side view's eyes stay. That suits a cow or a pig, whose eyes are at the sides of the head; a lion,
+   other animal the side view's eyes stay, and the clean eye of the side picture is laid on them, on each side of the
+   head. A coat of black and white patches, such as a cow's, keeps its own paint. Black drops beside the eye are filled on
+   a plain coat. Where the painted head does not show that eye clearly, the
+   paint stays as it is. The side view's own eyes suit a cow or a pig, whose eyes are at the sides of the head; a lion,
    a wolf or a kitten, which our table does not name, can still show a second eye.
 6. The whiskers kept in step 3 are grown on the finished mesh, as the part `whiskers` of the `.glb`. If too few were
    found on a side, the table above gives their number and places. `--triangles` and `--no-whiskers` work as always.
@@ -167,8 +170,8 @@ chest and the head are three more paintings on the card.
 - Lumps at the mouth, on 3 of the 7 animals we looked at for them.
 - A fox can keep a few painted whiskers beside the grown ones.
 - A patch of another colour can show where two views meet.
-- The paint round a pig's eyes is smeared or has dark spots beside the pupil: we saw it on all of our last nine pigs.
-  Make a pig without the option too, and keep the better one.
+- On an animal without whiskers a soft edge or a change of colour can show round the eye, where the picture's eye meets
+  the paint. Small grey flakes above the eye can stay. A black and white cow's stripes can have ragged or doubled edges.
 - Ears can look ragged inside; one of two zebras came out with torn ears.
 - The steps were tried on cats, big cats, foxes, dogs, cows, goats, sheep, pigs and zebras. Other four-legged names
   run too, without that promise.
@@ -196,6 +199,15 @@ A fifth change came after 0.8.0: one dog got 8 thick whiskers a side, five of th
 dogs we looked at it now gets 3 to 5 fine ones; 3 of the 19 lines used still have no clear whisker in the picture.
 Two more things changed for animals without whiskers: a pig keeps its snout, and the side view's eyes stay. There too
 we do not check that the side view shows an eye, so one could be lost.
+
+The clean eyes were measured on 28 Dec 2026, on 14 animals never seen before: four pigs, three cows, two goats, two
+sheep, two horses and a donkey. Each was finished twice from the same paint, with and without this step, and an AI
+judge that did not know which was which compared the eyes, in two rounds. The step gave the better eyes on all 11
+animals that are not cows. Of the three black and white cows one was better with it, one was equal and one was worse,
+and two of them had a disturbing patch edge. So such a coat now keeps its paint. No eye was lost, doubled or
+misplaced. One pig also had a disturbing edge. We made the edge softer after that, and it looks better to us, but that
+last change has not been measured on new animals. The step also runs on an animal that our whisker table does not
+name, such as a lion; we have not tried it there.
 
 ## The capability set
 

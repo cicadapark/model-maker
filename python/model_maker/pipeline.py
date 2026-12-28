@@ -720,6 +720,31 @@ def joined_on_the_head(job, paint, shape, mask, report):
                 "view_directions": paint["view_directions"][:view_agreement.HEAD_VIEWS_FROM]}
     job.record["paint"]["joined"] = record
     report(f"{job['slug']}: the painted views joined on the head: {record}")
+    if whiskers.kind_of(job.subject) is None:
+        return eyes_from_the_picture(job, paint, shape, report)
+    return paint
+
+
+def eyes_from_the_picture(job, paint, shape, report):
+    """An animal without whiskers: the eyes of its side picture on both sides of its head (picture_eyes.py). When that
+    fails, the painted eyes stay."""
+    from . import clean_pictures, picture_eyes, two_pictures
+
+    kept = job.record["two_pictures"]
+    try:
+        sharp = two_pictures.references(job).sharp_side
+        box = kept["face"]["side_box"]
+        views = {}
+        for number, _ in picture_eyes.SIDE_VIEWS:
+            with Image.open(job.path("views", f"head-{number}.png")) as view:
+                views[number] = view.convert("RGB")
+        paint, record = picture_eyes.laid_on_head(
+            paint, shape["corners"].astype(np.float64), shape["triangles"].astype(np.int64), views, sharp,
+            kept["side_eye"], (box[2] - box[0]) * clean_pictures.SHARPER,
+            job.record["paint"]["from_front"]["head"]["side_picture_moved"])
+    except Exception as error:  # noqa: BLE001 - said, and the painted eyes stay
+        record = left_as_made(job, "the painted eyes stay", error, report)
+    job.record["paint"]["eyes"] = record
     return paint
 
 
@@ -864,7 +889,7 @@ def judged_fill(folder, painted, touch_record, made_corners, made_triangles):
 
 def finished(job, settings, report=print):
     from . import bake, glb, inspection, likeness, lying, picture_checks as P, render
-    from . import lettering, skeleton_report, state_judge, subject_judge, view_agreement
+    from . import lettering, skeleton_report, state_judge, subject_judge, two_pictures, view_agreement
     from . import report as pages
     from .mesh_tools import corner_normals
 
@@ -975,8 +1000,12 @@ def finished(job, settings, report=print):
             picture_result.checks.append(kept_check)
     required = bool((job.record.get("settings") or {}).get("require_lettering"))
     if lettering.reader().usable:
-        lettering_check = lettering.add_lettering_check(picture_result, np.asarray(picture), mask,
-                                                        words.lettering_asked(subject.prompt), required)
+        # An animal made from two pictures: the picture it was chosen by is read, not the clean one that took its place
+        # (the wrinkles of a good pig were read as letters there, with no other try left to choose).
+        read = (np.asarray(two_pictures.as_painted(job)), two_pictures.mask_as_painted(job)) \
+            if two_pictures.used(job.record) else (np.asarray(picture), mask)
+        lettering_check = lettering.add_lettering_check(picture_result, *read, words.lettering_asked(subject.prompt),
+                                                        required)
         job.record["lettering"] = lettering_record(lettering_check, "finish")
     else:
         kept_check = state_judge.check_from_record(chosen_try, lettering.NAME)
@@ -1059,7 +1088,8 @@ def finished(job, settings, report=print):
         "picture_lead": job.record.get("picture", {}).get("lead", "floating"),
         "seeds": {"picture": job.record.get("picture", {}).get("seed"),
                   "shape": job.record.get("shape", {}).get("seed"),
-                  "paint": (job.record.get("paint", {}).get("six_views") or {}).get("kept_seed", PAINT_SEED)},
+                  "paint": (job.record.get("paint", {}).get("six_views") or {}).get("kept_seed", PAINT_SEED),
+                  **({"front_picture": two_pictures.FRONT_SEED} if two_pictures.used(job.record) else {})},
         "subject": {k: v for k, v in job["subject"].items() if k != "prompt"},
         "size_m": job["size_m"], "models": models_used,
         # Which simplifier brought the kept shape to its budget (the tool's words; None for a job made before it was
