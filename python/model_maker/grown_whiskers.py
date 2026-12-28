@@ -229,8 +229,8 @@ def grown(subject, corners, triangles, joints, kept):
     if enough_seen(kept):
         return _from_picture(subject, corners, triangles, joints, kept)
     shown = max([w["length"] for w in kept["whiskers"] if w["place"] != "brow"], default=0)
-    longest = float(np.clip(TABLE_LONGER * shown, TABLE_SHORTEST,
-                            TABLE_LONGEST_SHARE * whiskers.kind_of(subject)[2]))
+    most = max(TABLE_SHORTEST, TABLE_LONGEST_SHARE * whiskers.kind_of(subject)[2])
+    longest = float(np.clip(TABLE_LONGER * shown, TABLE_SHORTEST, most))
     made = whiskers.whiskers(subject, corners, triangles, joints, longest=longest,
                              radius_share=_thinner(subject, True) * whiskers.RADIUS_SHARE)
     made["record"]["from"] = "the table: the front picture shows too few"

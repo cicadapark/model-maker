@@ -6,6 +6,8 @@ each are in [`docs/results.md`](docs/results.md), [`docs/objects.md`](docs/objec
 
 ## 0.8.1
 
+- **A dog's whiskers without the option.** 4 a side instead of 8, about a quarter as long and a third as thick. The
+  other kinds get the same whiskers as before.
 - **A dog's whiskers with `--two-pictures`.** Fewer and finer: short lines are left out, and the rest lie further
   back along the muzzle.
 - **Clean eyes for a pig, a goat, a sheep, a horse or a donkey with `--two-pictures`.** An animal without whiskers gets

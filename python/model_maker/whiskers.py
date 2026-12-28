@@ -34,12 +34,14 @@ KINDS = {
     "cougar": (12, 4, 0.85, WHITE),
     "jaguar": (12, 4, 0.85, WHITE),
     "fox": (10, 4, 1.00, BLACK),
-    "dog": (8, 3, 0.50, BLACK),
+    "dog": (4, 2, 0.16, BLACK),
 }
 # The root's radius as a share of the animal's height: about 1.4 pixels wide when the animal is 600 pixels high (a
 # real whisker, 0.1-0.2 mm, is under a fifth of a pixel there and is not seen). The tip is this share of the root.
 RADIUS_SHARE = 0.0012
 TIP_SHARE = 0.3
+# A dog's are short, few and this thin, as front pictures of dogs show them (grown_whiskers.py's DOG_THIN).
+RADIUS_SHARES = {"dog": 0.00042}
 SIDES = 6
 # A strand's centre line: its root, where it leaves the skin, then this many points along its curve.
 CURVE_POINTS = 5
@@ -429,15 +431,17 @@ def _strand(body, marks, side, sign, row, column, rows, per_row, longest, root_r
     return None
 
 
-def whiskers(subject, corners, triangles, joints, longest=None, radius_share=RADIUS_SHARE):
+def whiskers(subject, corners, triangles, joints, longest=None, radius_share=None):
     """The whiskers of a made animal: {"part": {"name", "corners", "triangles", "colour"} or None, "record": what was
     made or why none}. `joints`: the fitted skeleton's {name: position}. `longest`: the longest whisker as a share of
-    the head's width, when not the table's. The body is only read."""
+    the head's width, `radius_share`: the root's radius as a share of the height, when not the tables'. The body is
+    only read."""
     row = kind_of(subject)
     if row is None:
         return {"part": None, "record": None}
     count, rows, table_longest, colour = row
     longest = table_longest if longest is None else longest
+    radius_share = RADIUS_SHARES.get(subject.noun, RADIUS_SHARE) if radius_share is None else radius_share
     body = Body(corners, triangles)
     marks = landmarks(corners, triangles, joints, body)
     if "why" in marks:
