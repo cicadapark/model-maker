@@ -91,6 +91,16 @@ class KindsTable(unittest.TestCase):
                                  for n in whiskers.KINDS), 2100)
 
 
+class ADog(unittest.TestCase):
+    def test_a_dog_gets_few_short_thin_whiskers(self):
+        corners, triangles, joints = animal()
+        dog = whiskers.whiskers(SimpleNamespace(kind="animal", noun="dog"), corners, triangles, joints)["record"]
+        cat = whiskers.whiskers(CAT, corners, triangles, joints)["record"]
+        self.assertEqual(dog["a_side"], 4)
+        self.assertLessEqual(dog["length_m"][1], 0.16 * dog["head_width_m"] + 1e-4)
+        self.assertLess(dog["root_radius_m"], 0.4 * cat["root_radius_m"])
+
+
 class Landmarks(unittest.TestCase):
     def test_the_nose_and_the_pads_on_a_made_up_head(self):
         for facing in (1.0, -1.0):

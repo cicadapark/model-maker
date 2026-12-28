@@ -107,7 +107,8 @@ A cat, cheetah, cougar, jaguar, fox or dog gets whiskers. The picture shows them
 pads), but they are one or two pixels wide,
 so the cut-out and the shape model lose them. model-maker's own code adds them after the checks, as a second mesh named
 `whiskers` in the `.glb`, in one plain colour: white for the cats, black for the fox and the dog. A small table gives
-each kind its count a side (12 for a cat, in 4 rows), and its longest whisker against the head's width. The nose tip and
+each kind its count a side (12 for a cat, in 4 rows), and its longest whisker against the head's width. A dog gets 4
+short, fine ones a side (8 long ones up to 0.8.0). The nose tip and
 the two whisker pads are found on the mesh with the fitted skeleton. Each whisker is a thin tapered tube, rooted a
 little under the skin; one that would run into the cheek is turned outward or shortened. The whiskers step does not
 touch the body's own mesh and texture. The job record and the sidecar name the part (the kind, the count a side, the
@@ -124,7 +125,7 @@ none. An animal whose skeleton cannot be fitted (the report's skeleton section s
 
 A side view shows one eye and little of the face, so the painter has to guess the front of the head and the chest.
 `model-maker make "a fox" --two-pictures` (or `batch --two-pictures`) also paints the same animal from the front and
-uses both pictures. It is off by default, and without it an animal is made exactly as before. Set it up once with
+uses both pictures. It is off by default, and without it an animal is made from its side picture alone. Set it up once with
 `./setup.sh --with-two-pictures` ([setup](setup.md#two-pictures-of-an-animal-optional-off-by-default)).
 
 What happens, after the side picture is chosen as always:
