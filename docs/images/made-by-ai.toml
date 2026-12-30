@@ -241,3 +241,17 @@ kind = "composite"
 models = ["ernie-image-turbo", "birefnet", "triposg", "mv-adapter-ig2mv-sdxl", "sdxl-base-1.0", "sdxl-vae-fp16-fix"]
 version = "0.8.0, and the change after it"
 why = "one dog model-maker made from one picture, its whiskers before and after a change, our captions on them"
+
+[[picture]]
+path = "0.8.2/head-and-tail.webp"
+kind = "composite"
+models = ["ernie-image-turbo", "birefnet", "triposg", "mv-adapter-ig2mv-sdxl", "sdxl-base-1.0", "sdxl-vae-fp16-fix"]
+version = "0.8.1, and the change after it"
+why = "the whiskers of three animals model-maker made from one picture, before and after a change, our captions on them"
+
+[[picture]]
+path = "0.8.2/eyes.webp"
+kind = "composite"
+models = ["ernie-image-turbo", "birefnet", "triposg", "mv-adapter-ig2mv-sdxl", "sdxl-base-1.0", "sdxl-vae-fp16-fix", "flux2-klein-4b"]
+version = "0.8.1, and the change after it"
+why = "the heads of three animals model-maker made from two pictures, before and after a change, our captions on them"

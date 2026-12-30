@@ -417,14 +417,15 @@ class GuideFit(NamedTuple):
     anchor: float
 
 
-def fit_by_guide(corners, triangles, proportions=None):
+def fit_by_guide(corners, triangles, proportions=None, facing=None):
     """The skeleton fitted by the typing guide: the joints read from the animal's own side outline; where a
     landmark cannot be read, the proportions' joint (`proportions` as for `fit_skeleton`, with `foot_f` and
-    `foot_b`: the feet's height as a share of the top height; default GUIDE_PROPORTIONS)."""
+    `foot_b`: the feet's height as a share of the top height; default GUIDE_PROPORTIONS). `facing`: the head's end where
+    it is known, as for `fit_skeleton`."""
     proportions = GUIDE_PROPORTIONS if proportions is None else proportions
     corners = np.asarray(corners, float)
     size = float(np.ptp(corners, axis=0).max())
-    fitted = fit_skeleton(corners, triangles, proportions)
+    fitted = fit_skeleton(corners, triangles, proportions, facing)
     base = {name: joint.copy() for name, _, joint in fitted}
     points = samples(corners, triangles, count=OUTLINE_SAMPLES)
     # The guide's picture has the head to the left: an animal facing +x is turned over for the reading.

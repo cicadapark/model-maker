@@ -1,4 +1,4 @@
-"""The eyes of an animal without whiskers, laid on its head from its own side picture.
+"""The eyes of an animal whose side view keeps them (eye_match.py), laid on its head from its own side picture.
 
 The painter shows the whole head at once, so an eye is only 20 to 45 dots wide and comes out ragged, often with black
 drops beside it. In the sharp side picture the same eye is clean. For each side of the head:
@@ -34,6 +34,8 @@ WHOLE, END = 1.5, 2.2
 # A coat of black and white patches: one whose light round the eye differs by more than this (measured: at most 0.59 on
 # pigs, goats, sheep, horses and a donkey, at least 0.80 on four black and white cows).
 PATCHED = 0.7
+# The picture fades out towards the animal's outline over this width.
+EDGE = 0.3
 # Up to here it is laid on however slanted the skin is, fading from 1 on: the inside of the socket.
 SOCKET = 1.35
 # The eye is looked for this far before and behind its expected place and this far above and below it: the shape is as
@@ -67,18 +69,28 @@ class _Eye:
     scale: float
     expected: np.ndarray
     forward: int
+    animal: np.ndarray
     patched: bool = False
 
     @property
     def size(self):
         return self.width / self.scale
 
+    def _at(self, places, eye):
+        off = (places[:, :2] - eye) * self.scale
+        return [self.middle[1] - off[:, 1], self.middle[0] + off[:, 0]]
+
     def colours(self, places, eye):
         """The picture's colours at `places` when its eye lies at `eye` (both on the shape, seen from the side)."""
-        off = (places[:, :2] - eye) * self.scale
-        at = [self.middle[1] - off[:, 1], self.middle[0] + off[:, 0]]
+        at = self._at(places, eye)
         return np.stack([ndimage.map_coordinates(self.picture[..., c], at, order=1, mode="nearest")
                          for c in range(3)], 1)
+
+    def on_animal(self, places, eye):
+        """How far inside the animal's outline in the picture each of `places` lies: 0 at the outline and outside it,
+        1 from EDGE eye widths on. The picture has only its background there."""
+        inside = ndimage.map_coordinates(self.animal, self._at(places, eye), order=1, mode="constant")
+        return (inside / (EDGE * self.width)).clip(0, 1)
 
 
 def _places(cut, piece):
@@ -107,7 +119,8 @@ def _picture_eye(sharp, side_eye, head_side, laid, box, moved):
     from_centre = middle - [fit.column + moved[0] * fit.half, fit.row + moved[1] * fit.half]
     width = EYE_WIDTH * head_side
     return _Eye(sharp[..., :3] / 255, middle, width, scale, box.centre[:2] + from_centre * [1, -1] / scale,
-                1 if box.forward[0] > 0 else -1, _is_patched(sharp[..., :3].mean(-1) / 255, mask, middle, width))
+                1 if box.forward[0] > 0 else -1, ndimage.distance_transform_edt(mask),
+                _is_patched(sharp[..., :3].mean(-1) / 255, mask, middle, width))
 
 
 def _likeness(view, eye):
@@ -290,6 +303,7 @@ def _laid_on(eye, at, side, laid, triangles, normals, points, colours, chosen, c
     shown, tone = _in_tone(eye.colours(places, at), painted, places, at, ring)
     much = _fading((END - away) / (END - WHOLE)) * np.maximum(np.clip((side_on - 0.2) / 0.3, 0, 1),
                                                               np.clip((SOCKET - away) / (SOCKET - 1), 0, 1))
+    much = much * eye.on_animal(places, at)
     laid_on = much > 0.03
     places, facing, away, much = places[laid_on], facing[laid_on], away[laid_on], much[laid_on, None]
     new = shown[laid_on] * much + painted[laid_on] * (1 - much)
@@ -301,12 +315,14 @@ def _laid_on(eye, at, side, laid, triangles, normals, points, colours, chosen, c
     return places, facing, new, near[apart <= SAME_PLACE * size]
 
 
-def laid_on_head(paint, corners, triangles, views, sharp_side, side_eye, head_side, moved):
+def laid_on_head(paint, corners, triangles, views, sharp_side, side_eye, head_side, moved,
+                 facing=None):
     """(the joined paint with the side picture's eyes on both sides of the head, a record). `paint`: what
     paint_join.joined returns; `views`: the head's painted views by their number; `sharp_side`, `side_eye`: the sharp
     side picture and its eye (shares of its size); `head_side`: the side of the head's box in that picture's pixels;
-    `moved`: how the picture was laid on the head (head_pass, "side_picture_moved")."""
-    box = head_pass.head_box(animal_head.measured(corners, triangles), corners)
+    `moved`: how the picture was laid on the head (head_pass, "side_picture_moved"); `facing`: the head's end
+    (animal_head.measured)."""
+    box = head_pass.head_box(animal_head.measured(corners, triangles, facing), corners)
     level = head_pass.level_turn(box.forward)
     laid = head_pass.turned(corners, level, box.centre)
     normals = corner_normals(laid, triangles)

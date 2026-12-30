@@ -45,13 +45,14 @@ def _without_pads(corners, triangles, joints):
             "head_width": min(float(np.ptp(corners[across, 2])), 0.6 * reach)}
 
 
-def measured(corners, triangles):
+def measured(corners, triangles, facing=None):
     """{"forward", "left", "nose", "head_joint", "neck_joint", "head_width", "head_length", ...}; NoHead when the
-    skeleton cannot be fitted or no head is found."""
+    skeleton cannot be fitted or no head is found. `facing`: the head's end where the side picture shows it, +1 or -1
+    (skeleton_fitter.facing_by_eye)."""
     from . import whiskers
     from .skeleton_report import skeleton_of
 
-    skeleton = skeleton_of(corners, triangles)
+    skeleton = skeleton_of(corners, triangles, facing)
     if "refused" in skeleton:
         raise NoHead(skeleton["refused"])
     joints = {name: np.asarray(place, float) for name, _, place in skeleton["bones"]}

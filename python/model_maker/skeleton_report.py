@@ -43,11 +43,12 @@ def is_four_legged(subject):
     return subject.kind == "animal" and subject.plan == "four-legged"
 
 
-def skeleton_of(corners, triangles):
-    """{"bones": [(name, parent, joint)], "not_read": [...], "fit": skeleton_fit.fit's result}, or {"refused": why}."""
+def skeleton_of(corners, triangles, facing=None):
+    """{"bones": [(name, parent, joint)], "not_read": [...], "fit": skeleton_fit.fit's result}, or {"refused": why}.
+    `facing`: the head's end where the side picture shows it (skeleton_fitter.facing_by_eye)."""
     corners = np.asarray(corners, float)
     try:
-        guided = fit_by_guide(corners, triangles)
+        guided = fit_by_guide(corners, triangles, facing=facing)
     except FitRefused as refused:
         return {"refused": str(refused)}
     bones = [(name, parent, np.asarray(joint, float)) for name, parent, joint in guided.bones]
@@ -164,11 +165,11 @@ def head_check(corners, triangles, record):
     return Check("head straight", value, HEAD_TURNED, "of the head's length", passed, words)
 
 
-def made(corners, triangles):
+def made(corners, triangles, facing=None):
     """Fits the skeleton; returns (the skeleton file's record, the report's pictures {name: (picture, caption)}).
     Never raises: a step that breaks is said in the record (failed_step), with no pictures."""
     try:
-        skeleton = skeleton_of(corners, triangles)
+        skeleton = skeleton_of(corners, triangles, facing)
         record = record_of(skeleton)
         if "refused" in skeleton:
             return record, {}

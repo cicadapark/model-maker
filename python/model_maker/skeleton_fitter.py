@@ -1,7 +1,8 @@
 """Fit a skeleton to a made four-legged animal by its shape (0.6 plan, step 2, route A: geometric, our own).
 
 The animal stands on y = 0 at its true size with its long axis along x, as model-maker writes it.
-* **Facing**: the head end of the long axis holds more surface than the tail end (a head is bulky, a tail thin).
+* **Facing**: given, when the side picture shows it (`facing_by_eye`); else the end with more volume beyond its feet,
+  the higher the more (`_facing`).
 * **Legs**: the ground contacts are split into front and hind (the widest gap along the body), then left and right.
   From each foot the leg is followed upward, slice by slice, as the piece above the one below; where the piece
   widens into the body, the hip (or shoulder) is. The knee is where the leg's centre line strays most from the
@@ -51,11 +52,8 @@ def _pieces(flat, link):
     return connected_components(graph, directed=False)[1]
 
 
-def _facing(points, height, size, grid, cell, low):
-    """+1 when the head is at the +x end, -1 at the -x end: the end with more of the animal's VOLUME beyond its feet
-    (a head and neck stretch out ahead of the front feet; behind the hind feet are the rump and a thin tail). Not
-    the surface: a rump is blunt and a muzzle thin (review-1), and a cat's long tail has much surface, little
-    volume."""
+def _feet_ends(points, height, size):
+    """The middles (x) of the feet at the -x end and at the +x end: the ground contacts split at their widest gap."""
     ground = points[points[:, 1] <= GROUND_SHARE * height]
     if len(ground) < 40:
         raise FitRefused("it does not stand on the ground")
@@ -64,9 +62,31 @@ def _facing(points, height, size, grid, cell, low):
     if gaps.max() < 0.08 * size:
         raise FitRefused("its front and hind feet cannot be told apart")
     cut = along[int(gaps.argmax())] + gaps.max() / 2
-    low_feet, high_feet = ground[ground[:, 0] < cut][:, 0].mean(), ground[ground[:, 0] > cut][:, 0].mean()
-    x = (np.argwhere(grid)[:, 0] - 1 + 0.5) * cell + low[0]
-    return 1.0 if (x > high_feet).sum() > (x < low_feet).sum() else -1.0
+    return ground[ground[:, 0] < cut][:, 0].mean(), ground[ground[:, 0] > cut][:, 0].mean()
+
+
+def facing_by_eye(corners, triangles, eye_x):
+    """(+1 when the head is at the +x end, -1 at the -x end, None when the eye does not say it; u). `eye_x`: where the
+    side picture's eye lies on the shape. u = (eye_x - (x1 + x2) / 2) / ((x2 - x1) / 2), with x1 and x2 the middles of
+    the feet at both ends: 0 is the middle between them, -1 and 1 are the feet. An eye beyond the feet is at the head's
+    end, on the side of u's sign. Measured: |u| = 1.64 to 2.41 on 74 animals; the shape's plain volume was wrong on 3 of
+    them (a cat, two rabbits)."""
+    corners = np.asarray(corners, float)
+    size = np.ptp(corners, axis=0)
+    low_feet, high_feet = _feet_ends(samples(corners, triangles, count=SAMPLES), size[1], float(size.max()))
+    beyond = float((eye_x - (low_feet + high_feet) / 2) / ((high_feet - low_feet) / 2))
+    return (float(np.sign(beyond)) if abs(beyond) > 1 else None), beyond
+
+
+def _facing(points, height, size, grid, cell, low):
+    """+1 when the head is at the +x end, -1 at the -x end, by the shape alone: the end with the larger M beyond its
+    feet, M = the sum of y^2 dV, y the height above the ground (the volume's second moment about the ground). A head
+    stands high; a rump is blunt and a hanging tail low. Measured on 2717 animals: M was wrong on none, the plain
+    volume on 16, eleven of them cats."""
+    low_feet, high_feet = _feet_ends(points, height, size)
+    x, y = ((np.argwhere(grid)[:, :2] - 1 + 0.5) * cell).T
+    x, moment = x + low[0], y * y
+    return 1.0 if moment[x > high_feet].sum() > moment[x < low_feet].sum() else -1.0
 
 
 def _feet(points, height, size, forward):
@@ -183,9 +203,10 @@ def _branch_from(skeleton_cells, start, away, cell):
     return skeleton_cells[path[::-1]]
 
 
-def fit_skeleton(corners, triangles, proportions=None):
+def fit_skeleton(corners, triangles, proportions=None, facing=None):
     """The fitted skeleton: [(name, parent index or None, joint position)], parents first. `proportions`: the
-    joints' proportions to use (default PROPORTIONS; a leave-one-out check passes ones measured without the animal)."""
+    joints' proportions to use (default PROPORTIONS; a leave-one-out check passes ones measured without the animal).
+    `facing`: the head's end where it is known (`facing_by_eye`), +1 or -1; None: the shape says it."""
     proportions = PROPORTIONS if proportions is None else proportions
     corners = np.asarray(corners, float)
     low, high = corners.min(0), corners.max(0)
@@ -193,7 +214,7 @@ def fit_skeleton(corners, triangles, proportions=None):
     height = float(high[1] - low[1])
     points = samples(corners, triangles, count=SAMPLES)
     grid, cell = _solid(corners, triangles, low, high)
-    forward = _facing(points, height, size, grid, cell, low)
+    forward = facing or _facing(points, height, size, grid, cell, low)
     feet = _feet(points, height, size, forward)
     belly = belly_height(points, size)
     if belly is None:

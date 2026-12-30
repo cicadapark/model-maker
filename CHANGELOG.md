@@ -4,6 +4,21 @@ Each version's full note is on its release page (github.com/cicadapark/model-mak
 each are in [`docs/results.md`](docs/results.md), [`docs/objects.md`](docs/objects.md) and
 [`docs/history/`](docs/history/README.md).
 
+## 0.8.2
+
+- **One eye on each side with `--two-pictures`.** The front and the side view each paint an eye, and a wolf, a lion, a
+  tiger or a bear could keep both. Which view keeps the eyes is now measured on each animal instead of read from a list
+  of kinds. The front view's eyes get the side view's paint moved onto them; the side view's get the clean eye
+  of the side picture ([how, and what we measured](docs/animals.md#which-view-keeps-the-eyes)).
+- **The head is no longer taken at the tail's end.** On a few cats, and now and then a rabbit, a bear, a cougar or a fox,
+  the skeleton stood the wrong way round, and the whiskers were set on the tail or left out. A cat made with
+  `--two-pictures` also got its close-up face painted on its rump, and two pairs of eyes on its head. The head's end
+  is now measured from the side picture's eye, or from where the volume stands high
+  ([how](docs/animals.md#the-skeleton-preview)). A beaver made from one picture can still come out the wrong way
+  round.
+- **The whole nose gets its paint with `--two-pictures`.** A lion's nose could stick out of the close-up view and stay
+  grey.
+
 ## 0.8.1
 
 - **A dog's whiskers without the option.** 4 a side instead of 8, about a quarter as long and a third as thick. The

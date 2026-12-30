@@ -13,6 +13,7 @@ from .test_head_pass import HEAD, animal
 
 SKIN, PUPIL, BLACK = (220, 180, 170), (40, 60, 120), (5, 5, 5)
 WIDTH = 60      # an eye's width in the picture's pixels
+INSIDE = np.full((600, 600), 1e3)      # every pixel of the picture lies deep inside the animal's outline
 
 
 def with_eye(size, at, width, drop=False):
@@ -35,7 +36,7 @@ def with_eye(size, at, width, drop=False):
 class AnEye(unittest.TestCase):
     def setUp(self):
         self.eye = picture_eyes._Eye(np.asarray(with_eye((600, 600), (300, 300), WIDTH, drop=True)) / 255,
-                                     np.array([300.0, 300.0]), WIDTH, 1000.0, np.array([0.40, 0.78]), -1)
+                                     np.array([300.0, 300.0]), WIDTH, 1000.0, np.array([0.40, 0.78]), -1, INSIDE)
         self.box = head_pass.HeadBox(np.array([0.42, 0.75, 0.0]), 0.25, np.array([1.0, 0, 0]))
         self.dots = paint.SIDE * head_pass.VIEW_SHARE / (2 * self.box.half)
 
@@ -53,6 +54,14 @@ class AnEye(unittest.TestCase):
             found, alike = picture_eyes._eye_in_view(view, side, self.eye, self.box)
             self.assertLess(np.abs(found - place).max(), 0.1 * self.eye.size)
             self.assertGreater(alike, 0.9)
+
+    def test_the_picture_s_background_is_not_laid_on(self):
+        outline = np.zeros((600, 600))
+        outline[:, 300:] = np.arange(300)       # the animal lies to the right of the eye's middle
+        eye = dataclasses.replace(self.eye, animal=outline)
+        at = np.array([0.40, 0.78])
+        places = np.array([at - [0.01, 0], at, at + [0.0005 * WIDTH * picture_eyes.EDGE, 0], at + [0.05, 0]])
+        np.testing.assert_allclose(eye.on_animal(places, at), [0, 0, 0.5, 1], atol=0.06)
 
     def test_plain_skin_and_an_eye_too_high_are_no_eye(self):
         self.assertIsNone(picture_eyes._eye_in_view(Image.new("RGB", (768, 768), SKIN), 1, self.eye, self.box))
@@ -134,7 +143,7 @@ class OnTheHead(unittest.TestCase):
                       "cloud_view": np.zeros(count, np.int8), "chosen": np.ones(count, bool),
                       "view_directions": np.zeros((12, 3))}
         self.eye = picture_eyes._Eye(np.asarray(with_eye((600, 600), (300, 300), WIDTH)) / 255,
-                                     np.array([300.0, 300.0]), WIDTH, WIDTH / 0.03, np.array([0.42, 0.77]), -1)
+                                     np.array([300.0, 300.0]), WIDTH, WIDTH / 0.03, np.array([0.42, 0.77]), -1, INSIDE)
 
     def laid(self, found):
         with mock.patch.object(picture_eyes.animal_head, "measured", return_value=HEAD), \
