@@ -18,6 +18,8 @@ each are in [`docs/results.md`](docs/results.md), [`docs/objects.md`](docs/objec
   round.
 - **The whole nose gets its paint with `--two-pictures`.** A lion's nose could stick out of the close-up view and stay
   grey.
+- **The companion on Linux uses fixed versions of zbus and zvariant.** Three advisories no longer apply
+  (RUSTSEC-2026-0724, 0740 and 0741).
 
 ## 0.8.1
 

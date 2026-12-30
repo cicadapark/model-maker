@@ -45,12 +45,3 @@ yanked = "warn"
 # Vulnerabilities fail everywhere; "unmaintained" notices fail only for our
 # direct dependencies (transitive ones are reviewed when they appear).
 unmaintained = "workspace"
-ignore = [
-    # zbus 5.19.0, which the companion's screen-reader support on Linux needs (accesskit_unix). It can be reached: a
-    # program that may write to the companion on the user's session or accessibility bus, normally one the same user
-    # runs, can send a message that ends the companion's connection. A screen reader then loses the window until the
-    # companion is started again. The window and a running make go on, and nothing is read or changed. Fixed in zbus
-    # 6.9.0, which no released accesskit_unix or atspi accepts yet. Read 27 December 2026; read again by 27 February
-    # 2027.
-    { id = "RUSTSEC-2026-0724", reason = "costs a screen reader its view of the companion until a restart; no accesskit release takes zbus 6 yet" },
-]
