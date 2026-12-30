@@ -281,10 +281,33 @@ class ALaterStepFails(unittest.TestCase):
         self.assertNotIn("chosen", out)
         self.assertEqual(self.job.record["paint"]["joined"], {"why": "ValueError: no points"})
 
-    def test_only_an_animal_without_whiskers_gets_its_picture_s_eyes(self):
-        for kind, asked in (("cat", 0), (None, 1)):
-            with mock.patch("model_maker.paint_join.joined", return_value=("joined", {})), \
-                    mock.patch("model_maker.whiskers.kind_of", return_value=kind), \
+    def test_the_eyes_and_the_head_s_end_reach_the_joining(self):
+        self.job.record["shape"]["head_end"] = {"at": -1.0, "eye_beyond_feet": -1.7}
+        with mock.patch.object(pipeline, "eyes_matched", return_value=["an eye"]), \
+                mock.patch("model_maker.paint_join.joined", return_value=("joined", {})) as joined:
+            pipeline.joined_on_the_head(self.job, {}, self.shape, None, self.said.append)
+        self.assertEqual(joined.call_args.args[-2:], (["an eye"], -1.0))
+
+    def test_eyes_that_cannot_be_measured_are_said(self):
+        with mock.patch("model_maker.paint_join.joined", return_value=("joined", {})) as joined:
+            pipeline.joined_on_the_head(self.job, {}, self.shape, None, self.said.append)
+        self.assertEqual(joined.call_args.args[-2:], ((), None))
+        self.assertIn("why", self.job.record["paint"]["eyes_matched"])
+        self.assertEqual(sum("the eyes are not measured" in line for line in self.said), 1)
+
+    def test_the_head_s_end_is_kept_and_an_eye_between_the_feet_is_said(self):
+        Image.new("L", (4, 4), 255).save(self.job.path("mask.png"))
+        for beyond, at in ((-1.7, -1.0), (0.4, None)):
+            with mock.patch("model_maker.head_pass.eye_on_shape", return_value=np.zeros(2)), \
+                    mock.patch("model_maker.skeleton_fitter.facing_by_eye", return_value=(at, beyond)):
+                pipeline.head_end_measured(self.job, self.shape["corners"], None, self.said.append)
+            self.assertEqual(self.job.record["shape"]["head_end"], {"at": at, "eye_beyond_feet": beyond})
+            self.assertEqual(pipeline.head_end(self.job), at)
+        self.assertEqual(sum("between the feet" in line for line in self.said), 1)
+
+    def test_eyes_kept_by_the_side_view_come_from_its_picture(self):
+        for eyes_from, asked in (("front", 0), ("side", 1)):
+            with mock.patch("model_maker.paint_join.joined", return_value=("joined", {"eyes_from": eyes_from})), \
                     mock.patch.object(pipeline, "eyes_from_the_picture", return_value="eyes") as eyes:
                 out = pipeline.joined_on_the_head(self.job, {}, self.shape, None, self.said.append)
             self.assertEqual((eyes.call_count, out), (asked, "eyes" if asked else "joined"))

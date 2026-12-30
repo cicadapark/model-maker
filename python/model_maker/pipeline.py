@@ -588,6 +588,27 @@ def left_as_made(job, what, error, report):
     return {"why": why}
 
 
+def head_end(job):
+    """At which end of the shape the side picture shows the head: +1 (+x), -1 (-x), or None when it was not asked."""
+    return job.record.get("shape", {}).get("head_end", {}).get("at")
+
+
+def head_end_measured(job, corners, triangles, report):
+    """Keeps in the job's record at which end the side picture's eye lies (skeleton_fitter.facing_by_eye)."""
+    from . import head_pass, skeleton_fitter
+
+    try:
+        mask = np.asarray(Image.open(job.path("mask.png"))) > 127
+        eye = head_pass.eye_on_shape(job.record["two_pictures"]["side_eye"], mask, corners, corners.mean(0))
+        at, beyond = skeleton_fitter.facing_by_eye(corners, triangles, eye[0])
+        job.record["shape"]["head_end"] = {"at": at, "eye_beyond_feet": round(beyond, 2)}
+        if at is None:
+            report(f"{job['slug']}: the side picture's eye lies between the feet: the shape says where the head is")
+    except Exception as error:  # noqa: BLE001 - said, and the shape says where the head is
+        job.record["shape"]["head_end"] = left_as_made(job, "the side picture does not say where the head is", error,
+                                                       report)
+
+
 def shape_put_right(job, seed, report):
     """How the kept shape is written for an animal with a second picture: the small faults of its head put right first
     (shape_fixes.py). A head that cannot be measured leaves the shape as made."""
@@ -595,10 +616,11 @@ def shape_put_right(job, seed, report):
 
     made = np.load(job.path(f"shape-{seed}.npz"))
     corners, triangles = made["corners"], made["triangles"]
+    head_end_measured(job, corners.astype(np.float64), triangles.astype(np.int64), report)
     try:
         fixed, nostrils, record = shape_fixes.fixed(corners.astype(np.float64), triangles.astype(np.int64),
                                                     whiskers.kind_of(job.subject) is not None,
-                                                    getattr(job.subject, "noun", ""))
+                                                    getattr(job.subject, "noun", ""), head_end(job))
         report(f"{job['slug']}: the shape's head: {record}")
     except Exception as error:  # noqa: BLE001 - said, and the shape stays as made
         fixed, nostrils = corners, np.zeros((0, 3))
@@ -693,7 +715,7 @@ def painted_from_front(job, painter, shape, mask, cloud, views, settings, report
         cloud, views, pictures, record = head_pass.painted_again(
             painter, shape["corners"].astype(np.float64), shape["triangles"].astype(np.int64), mask,
             two_pictures.references(job), words.paint_prompt(job.subject), job.record["paint"]["six_views"]["kept_seed"],
-            settings.paint_steps, cloud, views, report)
+            settings.paint_steps, cloud, views, report, head_end(job))
     except Exception as error:  # noqa: BLE001 - said, and the paint stays as it was
         job.record["paint"]["from_front"] = left_as_made(job, "the head is not painted again", error, report)
         return cloud, views, False
@@ -706,13 +728,18 @@ def painted_from_front(job, painter, shape, mask, cloud, views, settings, report
 def joined_on_the_head(job, paint, shape, mask, report):
     """The paint with one view for each place of the head (paint_join.py); without the head's own views when they
     cannot be joined."""
-    from . import paint_join, view_agreement, whiskers
+    from . import paint_join, view_agreement
 
+    try:
+        matched = eyes_matched(job, shape)
+    except Exception as error:  # noqa: BLE001 - said, and the side view keeps the eyes
+        matched = ()
+        job.record["paint"]["eyes_matched"] = left_as_made(job, "the eyes are not measured", error, report)
     try:
         paint, record = paint_join.joined(paint, shape["corners"].astype(np.float64),
                                           shape["triangles"].astype(np.int64),
-                                          whiskers.kind_of(job.subject) is None,
-                                          job.record["two_pictures"]["side_eye"], mask, shape["nostrils"])
+                                          job.record["two_pictures"]["side_eye"], mask, shape["nostrils"], matched,
+                                          head_end(job))
     except Exception as error:  # noqa: BLE001 - said, and the head keeps the paint of the whole body's views
         job.record["paint"]["joined"] = left_as_made(job, "the head's own views are left out", error, report)
         of_body = paint["cloud_view"] < view_agreement.HEAD_VIEWS_FROM
@@ -720,28 +747,52 @@ def joined_on_the_head(job, paint, shape, mask, report):
                 "view_directions": paint["view_directions"][:view_agreement.HEAD_VIEWS_FROM]}
     job.record["paint"]["joined"] = record
     report(f"{job['slug']}: the painted views joined on the head: {record}")
-    if whiskers.kind_of(job.subject) is None:
+    if record.get("eyes_from") == "side":
         return eyes_from_the_picture(job, paint, shape, report)
     return paint
 
 
-def eyes_from_the_picture(job, paint, shape, report):
-    """An animal without whiskers: the eyes of its side picture on both sides of its head (picture_eyes.py). When that
-    fails, the painted eyes stay."""
+def side_picture_and_views(job):
+    """The sharp side picture, how wide the head's box is in it, and the painted side views of the head."""
     from . import clean_pictures, picture_eyes, two_pictures
 
-    kept = job.record["two_pictures"]
+    sharp, views = two_pictures.references(job).sharp_side, {}
+    box = job.record["two_pictures"]["face"]["side_box"]
+    for number, _ in picture_eyes.SIDE_VIEWS:
+        with Image.open(job.path("views", f"head-{number}.png")) as view:
+            views[number] = view.convert("RGB")
+    return sharp, (box[2] - box[0]) * clean_pictures.SHARPER, views
+
+
+def eyes_matched(job, shape):
+    """Both eyes as the front view and the side views of the head paint them (eye_match.py)."""
+    from . import eye_match, picture_eyes
+
+    kept, laid = job.record["two_pictures"], job.record["paint"]["from_front"]["head"]
+    sharp, head_side, side_views = side_picture_and_views(job)
+
+    def side_eye(level, box):
+        return picture_eyes._picture_eye(np.asarray(sharp.convert("RGBA")).astype(float), kept["side_eye"], head_side,
+                                         level, box, laid["side_picture_moved"])
+
+    with Image.open(job.path("views", f"head-{laid['face_view']}.png")) as view, \
+            Image.open(job.path("two-pictures", "head-front.png")) as picture:
+        return eye_match.found(shape["corners"].astype(np.float64), shape["triangles"].astype(np.int64),
+                               view.convert("RGB"), picture.convert("RGB"), kept["face"], side_views, side_eye,
+                               head_end(job))
+
+
+def eyes_from_the_picture(job, paint, shape, report):
+    """An animal whose eyes the side view sees better: the eyes of its side picture on both sides of its head
+    (picture_eyes.py). When that fails, the painted eyes stay."""
+    from . import picture_eyes
+
     try:
-        sharp = two_pictures.references(job).sharp_side
-        box = kept["face"]["side_box"]
-        views = {}
-        for number, _ in picture_eyes.SIDE_VIEWS:
-            with Image.open(job.path("views", f"head-{number}.png")) as view:
-                views[number] = view.convert("RGB")
+        sharp, head_side, views = side_picture_and_views(job)
         paint, record = picture_eyes.laid_on_head(
             paint, shape["corners"].astype(np.float64), shape["triangles"].astype(np.int64), views, sharp,
-            kept["side_eye"], (box[2] - box[0]) * clean_pictures.SHARPER,
-            job.record["paint"]["from_front"]["head"]["side_picture_moved"])
+            job.record["two_pictures"]["side_eye"], head_side,
+            job.record["paint"]["from_front"]["head"]["side_picture_moved"], head_end(job))
     except Exception as error:  # noqa: BLE001 - said, and the painted eyes stay
         record = left_as_made(job, "the painted eyes stay", error, report)
     job.record["paint"]["eyes"] = record
@@ -1055,7 +1106,8 @@ def finished(job, settings, report=print):
     # kept beside the .glb below; the .glb itself carries no joints yet.
     skeleton = skeleton_pictures = None
     if skeleton_report.is_four_legged(subject):
-        skeleton, skeleton_pictures = skeleton_report.made(baked["corners"], baked["triangles"])
+        skeleton, skeleton_pictures = skeleton_report.made(baked["corners"], baked["triangles"],
+                                                             head_end(job))
         head = skeleton_report.head_check(baked["corners"], baked["triangles"], skeleton)
         if head is not None:
             checks = [*checks, head]

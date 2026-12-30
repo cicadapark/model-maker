@@ -4,7 +4,7 @@ import unittest
 import numpy as np
 
 from model_maker.skeleton_fit import fit
-from model_maker.skeleton_fitter import FitRefused, fit_skeleton
+from model_maker.skeleton_fitter import FitRefused, facing_by_eye, fit_skeleton
 from tests.test_skeleton_fit import animal, skeleton
 
 
@@ -53,6 +53,26 @@ class FitterTests(unittest.TestCase):
             knee, foot, hip = joint[f"calf_{leg}"], joint[f"foot_{leg}"], joint[f"thigh_{leg}"]
             self.assertTrue(foot[1] < knee[1] < hip[1], leg)
             self.assertLess(abs(knee[2] - foot[2]), 0.06, leg)  # on its own leg, not its neighbour's
+
+    def test_the_side_picture_s_eye_says_where_the_head_is(self):
+        # The feet stand round x = -0.35 and 0.35.
+        for eye_x, expected in ((0.7, 1.0), (-0.7, -1.0), (0.2, None), (-0.2, None)):
+            at, beyond = facing_by_eye(self.corners, self.triangles, eye_x)
+            self.assertEqual(at, expected)
+            self.assertAlmostEqual(beyond, eye_x / 0.35, delta=0.25)
+
+    def test_a_thick_tail_is_not_the_head(self):
+        from tests.shapes import surface_of
+        # Hanging low it is not taken for the head, though its end has 1.6 times the volume of the head's; a huge one held
+        # up high is, but for the picture.
+        low, high = ((-0.85, 0.1, -0.12), (-0.5, 0.35, 0.12)), ((-1.0, 0.55, -0.2), (-0.5, 1.2, 0.2))
+        for box, facing, side in ((low, None, 1), (high, None, -1), (high, 1.0, 1)):
+            tail, tail_triangles = surface_of([box], 0.02)
+            corners = np.concatenate([self.corners, tail])
+            triangles = np.concatenate([self.triangles, tail_triangles + len(self.corners)])
+            joint = {name: head for name, _, head in fit_skeleton(corners, triangles, facing=facing)}
+            self.assertGreater(side * (joint["head"][0] - joint["spine_1"][0]), 0)
+            self.assertGreater(side * (joint["foot_fl"][0] - joint["foot_bl"][0]), 0)
 
     def test_a_shape_with_no_legs_is_refused_in_plain_words(self):
         from tests.shapes import surface_of

@@ -183,11 +183,11 @@ def without_nostrils(corners, triangles, head, nostrils):
     return _as_film(corners, triangles, width, round_nostrils, NOSTRIL_ROUNDS)
 
 
-def fixed(corners, triangles, has_whiskers, noun=""):
+def fixed(corners, triangles, has_whiskers, noun="", facing=None):
     """(the corners put right, the places of the nostrils closed, what was done). An animal of a kind with whiskers
     has its stumps and an eye flap taken away; every other four-legged animal its shape's nostrils closed,
-    but for a snout that ends in a disc."""
-    head = animal_head.measured(corners, triangles)
+    but for a snout that ends in a disc. `facing`: the head's end (animal_head.measured)."""
+    head = animal_head.measured(corners, triangles, facing)
     if not has_whiskers:
         if noun in SNOUT_DISC:
             return corners, np.zeros((0, 3)), {"nostrils_closed": 0, "corners_moved": 0}
@@ -195,5 +195,5 @@ def fixed(corners, triangles, has_whiskers, noun=""):
         corners, moved = without_nostrils(corners, triangles, head, nostrils)
         return corners, nostrils, {"nostrils_closed": len(nostrils), "corners_moved": moved}
     corners, stumps = without_stumps(corners, triangles, head)
-    corners, flap = without_eye_flap(corners, triangles, animal_head.measured(corners, triangles))
+    corners, flap = without_eye_flap(corners, triangles, animal_head.measured(corners, triangles, facing))
     return corners, np.zeros((0, 3)), {"stump_corners": stumps, "eye_flap_corners": flap}

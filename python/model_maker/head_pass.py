@@ -59,6 +59,11 @@ class HeadBox:
     forward: np.ndarray
 
 
+# The foremost skin lies within this share of the box's half (measured: at most 0.95 on 33 animals; on a lion at 1.06
+# the nose was cut off and painted grey).
+INSIDE = 0.97
+
+
 def head_box(head, corners):
     """The box to paint: from the nose tip to just behind the head's joint, from the chin to the top of the ears or
     horns, with both ears. `head`: animal_head.measured's."""
@@ -75,6 +80,12 @@ def head_box(head, corners):
     top, wide = float(high[part].max()), float(np.percentile(np.abs(side[part]), 99.5))
     long = reach + 0.35 * width
     half = 0.54 * max(long + 0.04 * width, top + 0.45 * width, 2 * wide)
+    ahead_of_nose = float(ahead[part].max())
+    if long / 2 + ahead_of_nose > INSIDE * half:
+        # The skin reaches farther than the measured nose: the painter shows nothing of what lies outside the box.
+        long += ahead_of_nose
+        half = max(half, 0.54 * (long + 0.04 * width))
+        nose = nose + forward * ahead_of_nose
     centre = nose - forward * (long / 2) + np.array([0, (top - 0.45 * width) / 2, 0])
     return HeadBox(centre, half, forward)
 
@@ -425,10 +436,12 @@ def body_painted(painter, corners, triangles, references, head, words, seed, ste
     return colours, record, [shown, *views]
 
 
-def painted_again(painter, corners, triangles, mask, references, words, seed, steps, cloud, views, report=print):
+def painted_again(painter, corners, triangles, mask, references, words, seed, steps, cloud, views, report=print,
+                  facing=None):
     """The three paintings, joined to the colour cloud: (the cloud, its views with the head's, the pictures {name:
-    picture}, a record). NoHead when the head cannot be measured: then nothing was painted."""
-    head = animal_head.measured(corners, triangles)
+    picture}, a record). NoHead when the head cannot be measured: then nothing was painted. `facing`: the head's end
+    (animal_head.measured)."""
+    head = animal_head.measured(corners, triangles, facing)
     box = head_box(head, corners)
     chest, body_record, body_pictures = body_painted(painter, corners, triangles, references, head, words, seed,
                                                      steps, cloud, views["view_of"], np.asarray(views["directions"]))

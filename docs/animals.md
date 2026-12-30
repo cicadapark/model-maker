@@ -67,6 +67,23 @@ low) is placed by the body's usual proportions and named in the report and in th
 joints and every joint's depth always come from proportions. The skeleton expects the animal's length along x, as
 model-maker sets it down.
 
+Which end is the head is measured on the shape (`skeleton_fitter.py`). Beyond the front feet stand the head and the neck,
+beyond the hind feet the rump and the tail. At each end we add up **y² dV** over the filled volume beyond the feet, with
+**y** the height above the ground (the second moment of the volume about the ground). The end with the larger sum is the
+head's: a head stands high, a rump and a hanging tail do not. Up to 0.8.1 the plain volume decided. On 2,717 animals
+made earlier it was wrong on 16, eleven of them cats; the sum with the height was wrong on none. The rule was chosen on
+half of the first 1,586, and the other half and 1,131 more were kept for the test. On 342 further shapes from older
+trials the plain volume was wrong on 26 and the sum with the height on 4 (shapes that do not lie along x, and 13 whose
+feet could not be told apart, are left out). All four were beavers: a low animal with a heavy rump can still be taken
+the wrong way round. So could one with a thick tail held straight up.
+
+![The whiskers of a cat, a cougar and a fox made from one picture: 0.8.1 took their tail for the head](images/0.8.2/head-and-tail.webp)
+
+An animal made with `--two-pictures` asks its side picture first. With **x** the place of the picture's eye along the
+body and **x₁**, **x₂** the middles of the feet at both ends, **u = (x − (x₁ + x₂)/2) / ((x₂ − x₁)/2)** is 0 in the
+middle and ±1 at the feet. When |**u**| is above 1, the eye's side is the head's. It was 1.64 to 2.41 on 74 animals. The
+job record has it under `shape.head_end`.
+
 The fit says how well the bones sit inside the body, in %, for the whole skeleton and for each bone. The report shows:
 
 - the x-ray: the animal faded, from the side, an end and above, with the bones drawn in red, the joints in blue and the
@@ -142,15 +159,42 @@ What happens, after the side picture is chosen as always:
    An animal without whiskers in our table gets its nostrils closed in the shape; the front picture's paint shows them.
    A pig, a boar and the like keep their snout as it is.
 5. The body is painted as always. Then the chest is painted from the front picture, and the head twice, close up. The
-   views are joined so that each place of the head takes its paint from one view. On an animal with whiskers the side
-   view's own eyes are painted over with fur, so that only the front view's eyes are seen. On every
-   other animal the side view's eyes stay, and the clean eye of the side picture is laid on them, on each side of the
-   head. A coat of black and white patches, such as a cow's, keeps its own paint. Black drops beside the eye are filled on
-   a plain coat. Where the painted head does not show that eye clearly, the
-   paint stays as it is. The side view's own eyes suit a cow or a pig, whose eyes are at the sides of the head; a lion,
-   a wolf or a kitten, which our table does not name, can still show a second eye.
+   views are joined so that each place of the head takes its paint from one view. Which view keeps the eyes is
+   measured on each animal ([which view keeps the eyes](#which-view-keeps-the-eyes)). When it is the side view, the
+   clean eye of the side picture is laid on, on each side of the head. A coat of black and white patches, such as a
+   cow's, keeps its own paint. Black drops beside the eye are filled on a plain coat. Where the painted head does not
+   show that eye clearly, the paint stays as it is.
 6. The whiskers kept in step 3 are grown on the finished mesh, as the part `whiskers` of the `.glb`. If too few were
    found on a side, the table above gives their number and places. `--triangles` and `--no-whiskers` work as always.
+
+### Which view keeps the eyes
+
+The front view and the side view each paint an eye, a little apart. Kept both, the animal has four. No list of animals
+decides which one stays; it is measured in four steps (`eye_match.py`):
+
+1. **Find.** The eye of each picture is looked for in the view painted from it, by normalised correlation. Both places
+   are points on the skin.
+2. **Be sure.** Two places are the same eye when they are less than 0.2 head widths apart. On 52 animals 47 had at least
+   one such eye, at most 0.18 apart; a boar measured later had 0.195. On a cat the two views had painted the same eye
+   0.24 apart. Wrong finds lay farther away: 0.31 on a rabbit, 0.34 and more where a horse's ear or mane was taken for
+   an eye.
+3. **Choose.** A view that looks along the direction **d** sees skin with the normal **n** at the share **n · d** of its
+   size. The front view keeps both eyes when **n · front − n · side**, averaged over the sure eyes, is above 0; if not,
+   the side view does. At 0 both see them equally well.
+4. **Move.** When the front view keeps them, the side view's paint round the eye is moved by the step **s** between the
+   two places: the colour at a point **q** is taken from **q** − g **s**, with g = exp(−|**q** − eye|² / 2w²). This is a
+   landmark warp (F. L. Bookstein, "Principal warps", IEEE PAMI 11, 1989). With w at least 1.8 |**s**| nothing folds.
+   If an eye is found on one side only, its mirrored place stands for the other, and the side view's eye there is
+   painted over. So is a side view's eye that lies more than 0.2 from the front view's one, beside a sure eye on the
+   other side.
+
+When no eye is sure, the front view keeps them only if its two places are a pair: each lies within 0.13 head widths of
+the other's mirrored place about the plane through the nose. This decided five of the 52: three cats were 0.01 to 0.04
+apart, a horse and a rabbit 0.22 and 0.25. No pair means the side view keeps them. If it does not show an eye there
+either, the painted one stays as it is, and it can come out smeared. The job record has the numbers under
+`paint.joined`.
+
+![Three animals from the same pictures by both versions, chosen because they show the change most clearly: a wolf that lost the black smears at its eyes and got dark pieces under them, a lion whose nose got no paint, a cat with four eyes because its tail was taken for its head](images/0.8.2/eyes.webp)
 
 The step's pictures are in the job's folder, under `two-pictures/`; the side picture as it was painted stays in
 `pictures/`. An animal made with `--two-pictures` has its own job folder, so one made without it is not replaced.
@@ -193,13 +237,11 @@ whiskers and the tool's own checks met it.
 
 Four things changed after that test: the side view's second eye is painted over, a fox's upper whiskers are found, the
 tips of a dog's neck ruff no longer count as whiskers, and the top of the muzzle takes its paint from closer up. All
-four are only for animals with whiskers, and were tried on animals we had already seen, not measured on new ones. So on
-those animals a second eye should be gone, but we have not measured that. On an animal with whiskers the side view's eye
-is painted over without a check that the front view shows one there; we have not seen one lose an eye, but it could.
+four were tried on animals we had already seen, not measured on new ones.
 A fifth change came after 0.8.0: one dog got 8 thick whiskers a side, five of them from short lines. On the five
 dogs we looked at it now gets 3 to 5 fine ones; 3 of the 19 lines used still have no clear whisker in the picture.
-Two more things changed for animals without whiskers: a pig keeps its snout, and the side view's eyes stay. There too
-we do not check that the side view shows an eye, so one could be lost.
+A pig also keeps its snout since then. Which view keeps the eyes is no longer decided by the whiskers' table
+([which view keeps the eyes](#which-view-keeps-the-eyes)).
 
 The clean eyes were measured on 28 Dec 2026, on 14 animals never seen before: four pigs, three cows, two goats, two
 sheep, two horses and a donkey. Each was finished twice from the same paint, with and without this step, and an AI
@@ -207,8 +249,22 @@ judge that did not know which was which compared the eyes, in two rounds. The st
 animals that are not cows. Of the three black and white cows one was better with it, one was equal and one was worse,
 and two of them had a disturbing patch edge. So such a coat now keeps its paint. No eye was lost, doubled or
 misplaced. One pig also had a disturbing edge. We made the edge softer after that, and it looks better to us, but that
-last change has not been measured on new animals. The step also runs on an animal that our whisker table does not
-name, such as a lion; we have not tried it there.
+last change has not been measured on new animals. The step now runs on every animal whose
+side view keeps the eyes.
+
+Which view keeps the eyes was measured on 29 Dec 2026, on 12 animals never seen before: two each of wolf, tiger, lion
+and bear, a dog, a cat, a horse and a rabbit. Each was finished twice from the same paint, the 0.8.1 way and by the
+measure. An AI judge that did not know which was which compared 11 of them. The AI that wrote the code then looked at
+all 12 enlarged, and the worse opinion counts. All 12 have one eye on each side. Against 0.8.1 six are better, five
+equal and one worse (a wolf, by a small margin). The bar, set before the run, also wanted clean eyes on 10 of 12. Only 8
+are clean, so that part was missed: the rest have dark pieces, a patch of another colour or a cloudy eye.
+
+The head's end came after that test. On 3 of 74 animals made with two pictures, a cat and two rabbits, the tail had been
+taken for the head; one of them is the rabbit among the 12. Made again, all three have one eye on each side. The cat is
+clearly better. The rabbits' cheeks are less even than in 0.8.1, with a pale patch. Two new cats and two new rabbits
+were made on 30 Dec: the head was found on all four, and none has a second eye. Two rules came after these tests: the
+mirrored place for an eye found on one side only, and painting over a side view's eye that lies too far away. No animal
+above needed them. A lion and a dog from a dropped lighting trial did: joined again with these rules, each has one eye a side.
 
 ## The capability set
 

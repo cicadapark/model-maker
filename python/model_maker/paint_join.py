@@ -8,9 +8,9 @@ head:
 1. each place takes its paint from one view, chosen by a score that is smooth over the skin (`_views_chosen`);
 2. a place the chosen view could not see keeps another view's detail in the chosen view's tone;
 3. where a view without a right to it still painted a piece of a second nose, the front view's colour goes on, and the
-   side views' own eyes are painted over with the fur round them, so that the front view's eyes are the only ones. On
-   an animal without whiskers the side views' eyes are the ones that stay: right for eyes at the sides of the head (a
-   cow, a pig), not for a kind with eyes in front that the whiskers' table does not name (a lion);
+   side views' own eyes are painted over with the fur round them, so that the front view's eyes are the only ones. When
+   the side views see the eyes more squarely (at the sides of the head), theirs are the ones that stay: which way an
+   animal is joined is measured on it (eye_match.py), its kind is not asked;
 4. the views' borders are faded into each other, and each view gets one smooth change of tone so that two views agree
    where they meet (seam levelling, Lempitsky and Ivanov, 2007). The detail of each view stays.
 
@@ -22,7 +22,7 @@ from scipy.sparse import coo_matrix, diags
 from scipy.sparse.linalg import cg
 from scipy.spatial import cKDTree
 
-from . import animal_head, view_agreement
+from . import animal_head, eye_match, view_agreement
 from .view_agreement import HEAD_VIEWS_FROM
 
 # The head view that looks down on the crown.
@@ -41,9 +41,9 @@ WEDGE = 0.12
 EYE_REACH, FUR_BEHIND = 0.15, 2.15
 # That fur fades out over this share of the reach, and towards the nose from the second to the first of these.
 EYE_RIM, EYE_AHEAD = 0.35, (0.11, 0.05)
-# On a kind without whiskers the side view's eye stays: whole up to the first of these from its middle, and from there
-# less and less up to the second. The front view's score is lowered there by this much, more than any lead it can have.
-EYE_KEPT, NEVER_FRONT = (0.12, 0.17), 2.5
+# An eye comes whole from one view: up to the first of these from its middle, and from there less and less up to the
+# second. The front view's score is raised or lowered there by this much, more than any lead a view can have.
+EYE_KEPT, ONE_VIEW = (0.12, 0.17), 2.5
 # Hair is laid on only where its patch has the colour of the fur round the eye: from this difference on none at all.
 HAIR_UNLIKE, HAIR_FADE, MOST_HAIR = 0.32, 0.10, 0.17
 POINT_ARRAYS = ("cloud_points", "cloud_normals", "cloud_colours", "cloud_from", "cloud_view")
@@ -80,10 +80,10 @@ def _on_top_of_muzzle(points, facing, head):
         (behind > 0.04) & (behind < 0.8) & (facing > 0.6)
 
 
-def _usable(paint, head, front, unused, without_whiskers):
+def _usable(paint, head, front, unused, side_way):
     """Which painted points may be used at all: a head view's only on the head (not down the neck and chest) and only
     where it does not see the skin at a grazing angle; none of a head view that is not used, but for the view from
-    above on top of the muzzle of a kind with whiskers."""
+    above on top of the muzzle when the front view keeps the eyes."""
     points = paint["cloud_points"].astype(float)
     view, width = paint["cloud_view"], head["head_width"]
     neck = head["head_joint"] - head["neck_joint"]
@@ -95,7 +95,7 @@ def _usable(paint, head, front, unused, without_whiskers):
     facing = np.einsum("ij,ij->i", paint["cloud_normals"], paint["view_directions"][np.maximum(view, 0)]).clip(0, 1)
     of_head = view >= HEAD_VIEWS_FROM
     left_out = np.isin(view, list(unused))
-    if not without_whiskers:
+    if not side_way:
         left_out &= ~((view == HEAD_FROM_ABOVE) & _on_top_of_muzzle(points, facing, head))
     return ~(left_out | (of_head & (on_head < 0.30)) | (of_head & (facing < 0.10)))
 
@@ -103,9 +103,11 @@ def _usable(paint, head, front, unused, without_whiskers):
 class _NearHead:
     """The painted points round the head and what the joining asks of them."""
 
-    def __init__(self, paint, head, front, without_whiskers):
+    def __init__(self, paint, head, front, eyes_from):
         points = paint["cloud_points"].astype(float)
-        self.head, self.front, self.without_whiskers = head, front, without_whiskers
+        self.head, self.front = head, front
+        # Which view keeps the eyes ("side", "front"; None: the front view's, the side's painted over).
+        self.eyes_from, self.side_way = eyes_from, eyes_from == "side"
         self.width = head["head_width"]
         view = paint["cloud_view"]
         near = np.linalg.norm(points - head["head_joint"], axis=1) < JOIN_REACH * self.width
@@ -142,18 +144,18 @@ def _at_eyes(points, eyes, width):
 
 def _score(at, eyes):
     """How good each point's paint is: how squarely its view sees the skin, more for a head view, more for the view
-    from the front, but less for that one at the eyes of a kind without whiskers. `eyes`: `side_eyes`."""
+    from the front, and at the eyes (`eyes`: their places) far more for the view that keeps them."""
     head = at.head
     line = head["nose"] - head["head_joint"]
     to_nose = np.clip(((at.points - head["head_joint"]) @ line / (line @ line) - 0.62) / 0.15, 0, 1)
     front_wins = np.clip((at.facing - FRONT_FROM) / (FRONT_WHOLE - FRONT_FROM), 0, 1)
-    # The eyes of a kind without whiskers sit at the sides of its head: there the side view decides, at the nose the
+    # Eyes that the side view sees better sit at the sides of the head: there the side view decides, at the nose the
     # front view.
     of_head = np.clip((at.facing - 0.20) / 0.25, 0, 1) + (at.view == at.front) * front_wins * \
-        (to_nose if at.without_whiskers else 1)
+        (to_nose if at.side_way else 1)
     score = at.facing + np.where(at.view >= HEAD_VIEWS_FROM, of_head, 0)
-    for here in _at_eyes(at.points, eyes, at.width) if at.without_whiskers else ():
-        score = score - (at.view == at.front) * NEVER_FRONT * here
+    for here in _at_eyes(at.points, eyes, at.width) if at.eyes_from else ():
+        score = score + (at.view == at.front) * ONE_VIEW * (-here if at.side_way else here)
     return score
 
 
@@ -263,13 +265,13 @@ def _wedge_filled(at):
 
 def _nose_filled(at, eyes):
     """Round the nose tip a side view or the view from above paints a second nose beside the front view's: there the
-    front paint's colour goes on. On the wide muzzle of a kind without whiskers only dark spots
+    front paint's colour goes on. On the wide muzzle of an animal joined the side's way only dark spots
     beside the nose, above the mouth, and never an eye (a pig's is that near). `eyes`: `side_eyes`. Returns how many
     points mostly changed."""
     width = at.width
     off = at.points - at.head["nose"]
     away = np.linalg.norm(off, axis=1) / width
-    reach = 0.48 if at.without_whiskers else 0.17
+    reach = 0.48 if at.side_way else 0.17
     places = np.flatnonzero((at.view != at.front) & ~at.left_out & (away < reach))
     front = np.flatnonzero((at.view == at.front) & ~at.left_out & (away < 1.5 * reach))
     front = front[np.random.default_rng(5).random(len(front)) < 0.25]
@@ -279,8 +281,8 @@ def _nose_filled(at, eyes):
     weight = np.exp(-((apart - apart[:, :1]) / (0.6 * np.maximum(apart[:, :1], 0.012 * width))) ** 2)
     fill = (at.colours[front][nearest] * weight[..., None]).sum(1) / weight.sum(1)[:, None]
     much = np.clip((reach - away[places]) / (0.25 * reach), 0, 1) * \
-        np.clip(((0.13 if at.without_whiskers else 0.16) * width - apart[:, 0]) / (0.05 * width), 0, 1)
-    if at.without_whiskers:
+        np.clip(((0.13 if at.side_way else 0.16) * width - apart[:, 0]) / (0.05 * width), 0, 1)
+    if at.side_way:
         up = off[places, 1] / width
         darker = (fill - at.colours[places]).mean(1)
         much = much * np.clip((up + 0.04) / 0.04, 0, 1) * np.clip((0.24 - up) / 0.06, 0, 1) * \
@@ -369,16 +371,16 @@ def _borders_faded(at):
     return faded
 
 
-def _one_view_a_place(paint, head, front, without_whiskers, eyes, nostrils, record):
-    at = _NearHead(paint, head, front, without_whiskers)
+def _one_view_a_place(paint, head, front, eyes_from, eyes, over, nostrils, record):
+    at = _NearHead(paint, head, front, eyes_from)
     _views_chosen(at, _score(at, eyes))
     _in_chosen_tone(at)
-    if not without_whiskers:
+    if not at.side_way:
         record["wedge_points"] = _wedge_filled(at)
     record["nose_points"] = _nose_filled(at, eyes)
-    if not without_whiskers:
-        record["side_eye_points"] = _side_eyes_painted_over(at, eyes)
-    elif len(nostrils):
+    if over:
+        record["side_eye_points"] = _side_eyes_painted_over(at, over)
+    if at.side_way and len(nostrils):
         _nostrils_painted_over(at, nostrils)
     at.colours = at.colours.clip(0, 1)
     colours = paint["cloud_colours"].astype(float).clip(0, 1)
@@ -469,22 +471,50 @@ def _seams_levelled(paint, head, cell=0.03, stiff=8.0, most=0.12):
         {"seam_step_before": mean_step(step), "seam_step_after": mean_step(left)}
 
 
-def joined(paint, corners, triangles, without_whiskers, eye=None, mask=None, nostrils=()):
+def _second_eye(one, matched, of_picture):
+    """Where the side view's paint would stay as a second eye beside `one`: [(place, outward)], or []. It is where that
+    view shows an eye; for an eye not `matched` but set at a mirrored place, else where the side picture has its eye."""
+    if one.second is not None:
+        return [(one.second, one.outward)]
+    if any(one is found for found in matched):
+        return []
+    return [(place, outward) for place, outward in of_picture if outward @ one.outward > 0]
+
+
+def joined(paint, corners, triangles, eye=None, mask=None, nostrils=(), matched=(), facing=None):
     """(the paint with one view for each place of the head, a record). `paint`: the arrays of a job's painted.npz with
-    head views; `without_whiskers`: whiskers.py has none for its kind (a cow, a goat, also a lion or a wolf); `eye`,
-    `mask`: the side picture's eye (shares of its size) and its cut-out; `nostrils`: the places of the shape's nostrils
-    closed before the paint."""
+    head views; `eye`, `mask`: the side picture's eye (shares of its size) and its cut-out; `nostrils`: the places of
+    the shape's nostrils closed before the paint; `matched`: the eyes as eye_match.found gives them. They say which view
+    keeps the eyes, and with that the whole way of joining: the front view's way fills the corner between eye and nose,
+    the side view's way keeps the wide muzzle. Without a sure one the front view keeps them when it shows a pair, with
+    the side view's eyes painted over; else the side view does. `facing`: the head's end (animal_head.measured)."""
     paint = {name: np.asarray(paint[name]) for name in paint}
-    head = animal_head.measured(corners, triangles)
+    head = animal_head.measured(corners, triangles, facing)
+    better = eye_match.front_sees_better(matched)
+    if better is None:
+        eyes_from = None if eye_match.pair_in_front(matched, head) else "side"
+    else:
+        eyes_from = "front" if better > 0 else "side"
     front = view_agreement.head_front(paint["cloud_points"].astype(float), paint["cloud_view"],
                                       paint["view_directions"])
     unused = view_agreement.unused_head_views(paint["view_directions"], front)
-    keep = _usable(paint, head, front, unused, without_whiskers)
+    keep = _usable(paint, head, front, unused, eyes_from == "side")
     for name in POINT_ARRAYS:
         paint[name] = paint[name][keep]
     paint["cloud_colours"] = paint["cloud_colours"].astype(float).clip(0, 1).astype(np.float32)
     eyes = side_eyes(corners, head, eye, mask) if eye is not None else []
-    record = {"points_kept": round(float(keep.mean()), 3)}
-    paint = _one_view_a_place(paint, head, front, without_whiskers, eyes, nostrils, record)
+    record = {"points_kept": round(float(keep.mean()), 3), "eyes": eye_match.record_of(matched, head["head_width"]),
+              "front_sees_eyes_better": None if better is None else round(better, 3)}
+    # The side view's eyes that are painted over: with no sure eye both, with one those that would stay as a second eye.
+    over = eyes if eyes_from is None else []
+    if eyes_from == "front":
+        both = eye_match.on_both_sides(matched, head, corners)
+        at_side = [_second_eye(one, matched, eyes) for one in both]
+        over = sum(at_side, [])
+        eyes = [(one.front, one.outward) for one in both]
+        paint = eye_match.moved(paint, [one for one, second in zip(both, at_side) if not second], front,
+                                head["head_width"])
+    record["eyes_from"] = eyes_from or "front, the side's painted over"
+    paint = _one_view_a_place(paint, head, front, eyes_from, eyes, over, nostrils, record)
     paint, levelled = _seams_levelled(paint, head)
     return paint, {**record, **levelled}
